@@ -29,12 +29,13 @@ export async function storeFile(
     const filename = sanitizeFilename(originalName)
     const fileSize = fileBuffer.length
 
-    const stmt = db.prepare(`
-        INSERT INTO files (id, filename, original_name, mime_type, file_size, file_data, uploaded_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    `)
+    // Convert Buffer to Uint8Array for Turso compatibility
+    const fileData = new Uint8Array(fileBuffer)
 
-    stmt.run(id, filename, originalName, mimeType, fileSize, fileBuffer, uploadedBy)
+    await db.execute({
+        sql: 'INSERT INTO files (id, filename, original_name, mime_type, file_size, file_data, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        args: [id, filename, originalName, mimeType, fileSize, fileData, uploadedBy || null]
+    })
 
     return id
 }
@@ -42,14 +43,13 @@ export async function storeFile(
 /**
  * Get file data from database
  */
-export function getFile(fileId: string): FileData | null {
-    const stmt = db.prepare(`
-        SELECT id, filename, original_name, mime_type, file_size, file_data, uploaded_by, created_at
-        FROM files
-        WHERE id = ?
-    `)
+export async function getFile(fileId: string): Promise<FileData | null> {
+    const result = await db.execute({
+        sql: 'SELECT id, filename, original_name, mime_type, file_size, file_data, uploaded_by, created_at FROM files WHERE id = ?',
+        args: [fileId]
+    })
 
-    const file = stmt.get(fileId) as FileData | undefined
+    const file = result.rows[0] as unknown as FileData | undefined
 
     return file || null
 }
@@ -57,14 +57,13 @@ export function getFile(fileId: string): FileData | null {
 /**
  * Get file metadata without BLOB data
  */
-export function getFileMetadata(fileId: string): FileMetadata | null {
-    const stmt = db.prepare(`
-        SELECT id, filename, original_name, mime_type, file_size, uploaded_by, created_at
-        FROM files
-        WHERE id = ?
-    `)
+export async function getFileMetadata(fileId: string): Promise<FileMetadata | null> {
+    const result = await db.execute({
+        sql: 'SELECT id, filename, original_name, mime_type, file_size, uploaded_by, created_at FROM files WHERE id = ?',
+        args: [fileId]
+    })
 
-    const metadata = stmt.get(fileId) as FileMetadata | undefined
+    const metadata = result.rows[0] as unknown as FileMetadata | undefined
 
     return metadata || null
 }
@@ -72,40 +71,37 @@ export function getFileMetadata(fileId: string): FileMetadata | null {
 /**
  * Delete file from database
  */
-export function deleteFile(fileId: string): boolean {
-    const stmt = db.prepare('DELETE FROM files WHERE id = ?')
-    const result = stmt.run(fileId)
+export async function deleteFile(fileId: string): Promise<boolean> {
+    const result = await db.execute({
+        sql: 'DELETE FROM files WHERE id = ?',
+        args: [fileId]
+    })
 
-    return result.changes > 0
+    return (result.rowsAffected || 0) > 0
 }
 
 /**
  * Get all files with metadata
  */
-export function getAllFiles(): FileMetadata[] {
-    const stmt = db.prepare(`
-        SELECT id, filename, original_name, mime_type, file_size, uploaded_by, created_at
-        FROM files
-        ORDER BY created_at DESC
-    `)
+export async function getAllFiles(): Promise<FileMetadata[]> {
+    const result = await db.execute({
+        sql: 'SELECT id, filename, original_name, mime_type, file_size, uploaded_by, created_at FROM files ORDER BY created_at DESC',
+        args: []
+    })
 
-    return stmt.all() as FileMetadata[]
+    return result.rows as unknown as FileMetadata[]
 }
 
 /**
  * Get storage statistics
  */
-export function getStorageStats() {
-    const stmt = db.prepare(`
-        SELECT 
-            COUNT(*) as totalFiles,
-            SUM(file_size) as totalSize,
-            AVG(file_size) as avgFileSize,
-            MAX(file_size) as largestFileSize
-        FROM files
-    `)
+export async function getStorageStats() {
+    const statsResult = await db.execute({
+        sql: 'SELECT COUNT(*) as totalFiles, SUM(file_size) as totalSize, AVG(file_size) as avgFileSize, MAX(file_size) as largestFileSize FROM files',
+        args: []
+    })
 
-    const stats = stmt.get() as {
+    const stats = statsResult.rows[0] as unknown as {
         totalFiles: number
         totalSize: number | null
         avgFileSize: number | null
@@ -113,14 +109,12 @@ export function getStorageStats() {
     }
 
     // Get largest file info
-    const largestStmt = db.prepare(`
-        SELECT id, filename, file_size
-        FROM files
-        ORDER BY file_size DESC
-        LIMIT 1
-    `)
+    const largestResult = await db.execute({
+        sql: 'SELECT id, filename, file_size FROM files ORDER BY file_size DESC LIMIT 1',
+        args: []
+    })
 
-    const largestFile = largestStmt.get() as {
+    const largestFile = largestResult.rows[0] as unknown as {
         id: string
         filename: string
         file_size: number
@@ -137,12 +131,18 @@ export function getStorageStats() {
 /**
  * Delete multiple files
  */
-export function bulkDeleteFiles(fileIds: string[]): number {
-    const placeholders = fileIds.map(() => '?').join(',')
-    const stmt = db.prepare(`DELETE FROM files WHERE id IN (${placeholders})`)
-    const result = stmt.run(...fileIds)
+export async function bulkDeleteFiles(fileIds: string[]): Promise<number> {
+    let deletedCount = 0
+    
+    for (const fileId of fileIds) {
+        const result = await db.execute({
+            sql: 'DELETE FROM files WHERE id = ?',
+            args: [fileId]
+        })
+        deletedCount += (result.rowsAffected || 0)
+    }
 
-    return result.changes
+    return deletedCount
 }
 
 /**
@@ -150,7 +150,7 @@ export function bulkDeleteFiles(fileIds: string[]): number {
  */
 function sanitizeFilename(filename: string): string {
     // Remove path separators and keep only the filename
-    return filename.replace(/^.*[\\\/]/, '').replace(/[^a-zA-Z0-9._-]/g, '_')
+    return filename.replace(/^.*[\\/]/, '').replace(/[^a-zA-Z0-9._-]/g, '_')
 }
 
 /**

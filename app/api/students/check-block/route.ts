@@ -18,8 +18,11 @@ export async function POST(request: NextRequest) {
             ? 'SELECT * FROM student_blocks WHERE usn = ? AND blocked_until > CURRENT_TIMESTAMP ORDER BY blocked_until DESC LIMIT 1'
             : 'SELECT * FROM student_blocks WHERE email = ? AND blocked_until > CURRENT_TIMESTAMP ORDER BY blocked_until DESC LIMIT 1'
         
-        const stmt = db.prepare(query)
-        const block = stmt.get(usn || email)
+        const result = await db.execute({
+            sql: query,
+            args: [usn || email]
+        })
+        const block = result.rows[0]
 
         if (block) {
             return NextResponse.json({

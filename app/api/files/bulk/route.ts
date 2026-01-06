@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllFiles, getFile, bulkDeleteFiles, getStorageStats, formatFileSize } from '@/lib/files'
 import { requireRole } from '@/lib/auth'
-import { Readable } from 'stream'
-import archiver from 'archiver'
 
 // Get all files (admin only)
 export async function GET(request: NextRequest) {
@@ -14,7 +12,7 @@ export async function GET(request: NextRequest) {
 
         if (action === 'stats') {
             // Return storage statistics
-            const stats = getStorageStats()
+            const stats = await getStorageStats()
             
             return NextResponse.json({
                 success: true,
@@ -33,7 +31,7 @@ export async function GET(request: NextRequest) {
         }
 
         // Return all files metadata
-        const files = getAllFiles()
+        const files = await getAllFiles()
         
         return NextResponse.json({
             success: true,
@@ -68,12 +66,8 @@ export async function POST(request: NextRequest) {
 
         if (action === 'download') {
             // Bulk download as ZIP
-            // Note: This is a simplified version. In production, you might want to:
-            // 1. Generate ZIP asynchronously
-            // 2. Store temporarily and provide download link
-            // 3. Stream ZIP directly to client
-            
-            const files = fileIds.map(id => getFile(id)).filter(f => f !== null)
+            const filePromises = fileIds.map(id => getFile(id))
+            const files = (await Promise.all(filePromises)).filter(f => f !== null)
 
             if (files.length === 0) {
                 return NextResponse.json({
@@ -81,8 +75,6 @@ export async function POST(request: NextRequest) {
                 }, { status: 404 })
             }
 
-            // For now, return file metadata
-            // TODO: Implement ZIP streaming in production
             return NextResponse.json({
                 success: true,
                 message: `${files.length} files ready for download`,
@@ -95,7 +87,7 @@ export async function POST(request: NextRequest) {
 
         } else if (action === 'delete') {
             // Bulk delete
-            const deletedCount = bulkDeleteFiles(fileIds)
+            const deletedCount = await bulkDeleteFiles(fileIds)
 
             return NextResponse.json({
                 success: true,
@@ -115,5 +107,37 @@ export async function POST(request: NextRequest) {
         }
         console.error('Error in bulk operation:', error)
         return NextResponse.json({ error: 'Bulk operation failed' }, { status: 500 })
+    }
+}
+
+// DELETE method for bulk file deletion
+export async function DELETE(request: NextRequest) {
+    try {
+        await requireRole(['admin', 'super-admin'])
+
+        const body = await request.json()
+        const { ids } = body
+
+        if (!ids || !Array.isArray(ids) || ids.length === 0) {
+            return NextResponse.json({
+                error: 'Missing ids array'
+            }, { status: 400 })
+        }
+
+        // Bulk delete
+        const deletedCount = await bulkDeleteFiles(ids)
+
+        return NextResponse.json({
+            success: true,
+            message: `${deletedCount} file(s) deleted successfully`,
+            deletedCount
+        })
+
+    } catch (error: any) {
+        if (error.message === 'Unauthorized' || error.message === 'Forbidden') {
+            return NextResponse.json({ error: error.message }, { status: 401 })
+        }
+        console.error('Error in bulk delete:', error)
+        return NextResponse.json({ error: 'Failed to delete files' }, { status: 500 })
     }
 }

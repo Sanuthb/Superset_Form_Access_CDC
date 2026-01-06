@@ -19,14 +19,12 @@ export async function POST(
         }
 
         const commentId = randomUUID()
-        const stmt = db.prepare(`
-      INSERT INTO comments (id, text, author, request_id)
-      VALUES (?, ?, ?, ?)
-    `)
+        await db.execute({
+            sql: 'INSERT INTO comments (id, text, author, request_id) VALUES (?, ?, ?, ?)',
+            args: [commentId, text, author, id]
+        })
 
-        stmt.run(commentId, text, author, id)
-
-        return NextResponse.json({ success: true, message: 'Comment added successfully' })
+        return NextResponse.json({ success: true, message: ' Comment added successfully' })
     } catch (error) {
         console.error('Error adding comment:', error)
         return NextResponse.json(
@@ -42,10 +40,12 @@ export async function GET(
 ) {
     try {
         const { id } = await params
-        const stmt = db.prepare('SELECT * FROM comments WHERE request_id = ? ORDER BY timestamp DESC')
-        const comments = stmt.all(id)
+        const result = await db.execute({
+            sql: 'SELECT * FROM comments WHERE request_id = ? ORDER BY timestamp DESC',
+            args: [id]
+        })
 
-        return NextResponse.json({ success: true, data: comments })
+        return NextResponse.json({ success: true, data: result.rows })
     } catch (error) {
         console.error('Error fetching comments:', error)
         return NextResponse.json(

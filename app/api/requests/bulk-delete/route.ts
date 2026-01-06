@@ -15,12 +15,6 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Prepare statements
-        const getFilesStmt = db.prepare('SELECT file_url FROM block_requests WHERE id = ?')
-        const deleteCommentsStmt = db.prepare('DELETE FROM comments WHERE request_id = ?')
-        const deleteAuditStmt = db.prepare('DELETE FROM audit_logs WHERE request_id = ?')
-        const deleteRequestStmt = db.prepare('DELETE FROM block_requests WHERE id = ?')
-
         let deletedCount = 0
         let errors: any[] = []
 
@@ -28,7 +22,11 @@ export async function POST(request: NextRequest) {
         for (const id of ids) {
             try {
                 // 1. Get file URL
-                const requestData = getFilesStmt.get(id) as { file_url?: string } | undefined
+                const fileResult = await db.execute({
+                    sql: 'SELECT file_url FROM block_requests WHERE id = ?',
+                    args: [id]
+                })
+                const requestData = fileResult.rows[0] as { file_url?: string } | undefined
 
                 // 2. Delete file if exists
                 if (requestData?.file_url) {
@@ -43,10 +41,26 @@ export async function POST(request: NextRequest) {
                     }
                 }
 
-                // 3. Delete DB records
-                deleteCommentsStmt.run(id)
-                deleteAuditStmt.run(id)
-                deleteRequestStmt.run(id)
+                // 3. Delete DB records (in order due to foreign keys)
+                await db.execute({
+                    sql: 'DELETE FROM comments WHERE request_id = ?',
+                    args: [id]
+                })
+                
+                await db.execute({
+                    sql: 'DELETE FROM audit_logs WHERE request_id = ?',
+                    args: [id]
+                })
+                
+                await db.execute({
+                    sql: 'DELETE FROM student_blocks WHERE request_id = ?',
+                    args: [id]
+                })
+                
+                await db.execute({
+                    sql: 'DELETE FROM block_requests WHERE id = ?',
+                    args: [id]
+                })
 
                 deletedCount++
             } catch (err) {

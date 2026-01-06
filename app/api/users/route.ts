@@ -9,9 +9,11 @@ export async function GET(request: NextRequest) {
         // Only admins and super-admins can view users
         await requireRole(['admin', 'super-admin'])
         
-        const stmt = db.prepare('SELECT id, username, role, created_at FROM users ORDER BY created_at DESC')
-        const users = stmt.all()
-        return NextResponse.json({ success: true, data: users })
+        const result = await db.execute({
+            sql: 'SELECT id, username, role, created_at FROM users ORDER BY created_at DESC',
+            args: []
+        })
+        return NextResponse.json({ success: true, data: result.rows })
     } catch (error: any) {
         if (error.message === 'Unauthorized' || error.message === 'Forbidden') {
             return NextResponse.json({ error: error.message }, { status: 401 })
@@ -38,16 +40,21 @@ export async function POST(request: NextRequest) {
         }
 
         // Check unique
-        const check = db.prepare('SELECT id FROM users WHERE username = ?')
-        if (check.get(username)) {
+        const checkResult = await db.execute({
+            sql: 'SELECT id FROM users WHERE username = ?',
+            args: [username]
+        })
+        if (checkResult.rows.length > 0) {
             return NextResponse.json({ error: 'Username already exists' }, { status: 409 })
         }
 
         const hashedPassword = await bcrypt.hash(password, 10)
         const id = randomUUID()
 
-        const insert = db.prepare('INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)')
-        insert.run(id, username, hashedPassword, role)
+        await db.execute({
+            sql: 'INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)',
+            args: [id, username, hashedPassword, role]
+        })
 
         return NextResponse.json({ success: true, message: 'User created' })
     } catch (error: any) {
@@ -70,8 +77,10 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: 'ID required' }, { status: 400 })
         }
 
-        const stmt = db.prepare('DELETE FROM users WHERE id = ?')
-        stmt.run(id)
+        await db.execute({
+            sql: 'DELETE FROM users WHERE id = ?',
+            args: [id]
+        })
 
         return NextResponse.json({ success: true, message: 'User deleted' })
     } catch (error: any) {

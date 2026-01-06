@@ -18,25 +18,16 @@ export async function POST(request: NextRequest) {
         const id = randomUUID()
 
         // Insert new block request
-        const stmt = db.prepare(`
-      INSERT INTO block_requests (id, name, usn, email, phone, reason, status, file_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-
-        stmt.run(id, name, usn, email, phone, reason, 'Submitted', body.fileUrl || null)
+        await db.execute({
+            sql: 'INSERT INTO block_requests (id, name, usn, email, phone, reason, status, file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            args: [id, name, usn, email, phone, reason, 'Submitted', body.fileUrl || null]
+        })
 
         // Create audit log
-        const auditStmt = db.prepare(`
-      INSERT INTO audit_logs (id, action, performed_by, request_id)
-      VALUES (?, ?, ?, ?)
-    `)
-
-        auditStmt.run(
-            randomUUID(),
-            `New block request submitted by ${name} (${usn})`,
-            'Student',
-            id
-        )
+        await db.execute({
+            sql: 'INSERT INTO audit_logs (id, action, performed_by, request_id) VALUES (?, ?, ?, ?)',
+            args: [randomUUID(), `New block request submitted by ${name} (${usn})`, 'Student', id]
+        })
 
         return NextResponse.json(
             { success: true, message: 'Request submitted successfully', id },
@@ -44,7 +35,7 @@ export async function POST(request: NextRequest) {
         )
     } catch (error) {
         console.error('Error creating block request:', error)
-        return NextResponse.json(
+        return NextResponse. json(
             { error: 'Failed to submit request' },
             { status: 500 }
         )

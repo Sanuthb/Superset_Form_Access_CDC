@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
     try {
         await requireRole(['admin', 'super-admin'])
 
-        const files = getAllFiles()
+        const files = await getAllFiles()
 
         return NextResponse.json({
             success: true,

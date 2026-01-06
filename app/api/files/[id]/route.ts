@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getFile, getFileMetadata } from '@/lib/files'
+import { getFile, getFileMetadata, deleteFile } from '@/lib/files'
 
 export async function GET(
     request: NextRequest,
@@ -11,7 +11,7 @@ export async function GET(
         const download = searchParams.get('download') === 'true'
 
         // Get file from database
-        const file = getFile(id)
+        const file = await getFile(id)
 
         if (!file) {
             return NextResponse.json(
@@ -56,7 +56,7 @@ export async function HEAD(
     try {
         const { id } = await params
         
-        const metadata = getFileMetadata(id)
+        const metadata = await getFileMetadata(id)
 
         if (!metadata) {
             return new NextResponse(null, { status: 404 })
@@ -87,9 +87,8 @@ export async function DELETE(
         await requireRole(['admin', 'super-admin'])
 
         const { id } = await params
-        const { deleteFile } = await import('@/lib/files')
         
-        const success = deleteFile(id)
+        const success = await deleteFile(id)
 
         if (!success) {
             return NextResponse.json(

@@ -7,19 +7,21 @@ export async function GET(request: NextRequest) {
         const status = searchParams.get('status')
 
         let query = 'SELECT * FROM block_requests'
-        const params: string[] = []
+        const args: string[] = []
 
         if (status) {
             query += ' WHERE status = ?'
-            params.push(status)
+            args.push(status)
         }
 
         query += ' ORDER BY created_at DESC'
 
-        const stmt = db.prepare(query)
-        const requests = stmt.all(...params)
+        const result = await db.execute({
+            sql: query,
+            args
+        })
 
-        return NextResponse.json({ success: true, data: requests })
+        return NextResponse.json({ success: true, data: result.rows })
     } catch (error) {
         console.error('Error fetching requests:', error)
         return NextResponse.json(

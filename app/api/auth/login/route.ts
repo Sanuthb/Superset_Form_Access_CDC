@@ -16,8 +16,11 @@ export async function POST(request: NextRequest) {
         }
 
         // Find user by username
-        const stmt = db.prepare('SELECT * FROM users WHERE username = ?')
-        const user = stmt.get(username) as any
+        const result = await db.execute({
+            sql: 'SELECT * FROM users WHERE username = ?',
+            args: [username]
+        })
+        const user = result.rows[0] as any
 
         if (!user) {
             return NextResponse.json(

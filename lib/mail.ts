@@ -61,7 +61,7 @@ export async function sendNotificationEmail(to: string, name: string, status: st
         ? `<div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; border-radius: 5px; margin: 15px 0;">
             <strong>⚠️ Access Restriction:</strong><br/>
             Your access has been restricted until <strong>${new Date(blockedUntil).toLocaleDateString()}</strong>.
-            You will not be able to submit new requests until this date.
+            You will not be able to access superset portal  until this date.
         </div>`
         : ''
 
@@ -220,7 +220,7 @@ export async function sendComplaintResolvedEmailToStudent(
             <h3 style="color: #92400e; margin-top: 0; font-size: 16px;">⚠️ Important Notice</h3>
             <p style="color: #78350f; margin: 0;">
                 Your access has been restricted until <strong>${new Date(revokeDate).toLocaleDateString()}</strong>.
-                You will not be able to submit new requests until this date.
+                You will not be able to access superset  until this date.
             </p>
         </div>`
         : ''

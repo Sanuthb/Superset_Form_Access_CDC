@@ -9,8 +9,11 @@ export async function GET(request: NextRequest) {
         await requireRole(['admin', 'super-admin'])
 
         // Get all file IDs from database
-        const stmt = db.prepare('SELECT id, original_name FROM files')
-        const fileRecords = stmt.all() as Array<{ id: string; original_name: string }>
+        const result = await db.execute({
+            sql: 'SELECT id, original_name FROM files',
+            args: []
+        })
+        const fileRecords = result.rows as unknown as Array<{ id: string; original_name: string }>
 
         if (fileRecords.length === 0) {
             return NextResponse.json(
@@ -38,7 +41,7 @@ export async function GET(request: NextRequest) {
 
         // Add files to archive
         for (const record of fileRecords) {
-            const file = getFile(record.id)
+            const file = await getFile(record.id)
             if (file) {
                 archive.append(file.file_data, { name: record.original_name })
             }

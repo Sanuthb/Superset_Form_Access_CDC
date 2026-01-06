@@ -7,8 +7,11 @@ export async function GET(request: NextRequest) {
     try {
         await requireRole(['admin', 'super-admin'])
         
-        const stmt = db.prepare('SELECT key, value FROM settings')
-        const rows = stmt.all() as Array<{ key: string; value: string }>
+        const result = await db.execute({
+            sql: 'SELECT key, value FROM settings',
+            args: []
+        })
+        const rows = result.rows as unknown as Array<{ key: string; value: string }>
         
         // Convert to key-value object
         const settings: Record<string, string> = {}
@@ -47,17 +50,16 @@ export async function PUT(request: NextRequest) {
             }, { status: 400 })
         }
         
-        // Update settings
-        const updateStmt = db.prepare(`
-            INSERT INTO settings (key, value, updated_at) 
-            VALUES (?, ?, datetime('now'))
-            ON CONFLICT(key) DO UPDATE SET 
-                value = excluded.value,
-                updated_at = datetime('now')
-        `)
+        //  Update settings (note: Turso may not support ON CONFLICT, so we'll use a workaround)
+        await db.execute({
+            sql: "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))",
+            args: ['admin_email', admin_email]
+        })
         
-        updateStmt.run('admin_email', admin_email)
-        updateStmt.run('super_admin_email', super_admin_email)
+        await db.execute({
+            sql: "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))",
+            args: ['super_admin_email', super_admin_email]
+        })
         
         return NextResponse.json({ 
             success: true, 

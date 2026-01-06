@@ -45,11 +45,15 @@ export default function SuperAdminComplaintsPage() {
     const fetchData = async () => {
         setLoading(true)
         try {
-            // Only fetch forwarded complaints for super admin
-            const allRes = await fetch('/api/requests?status=Forwarded')
+            // Fetch ALL requests for super admin to see forwarded and resolved
+            const allRes = await fetch('/api/requests')
             const allData = await allRes.json()
             if (allData.success) {
-                setRequests(allData.data)
+                // Filter to show only Forwarded, Resolved, and Rejected (handled by super admin)
+                const superAdminRequests = allData.data.filter((req: BlockRequest) => 
+                    ['Forwarded', 'Resolved', 'Rejected'].includes(req.status)
+                )
+                setRequests(superAdminRequests)
             }
         } catch (error) {
             console.error('Error fetching data:', error)

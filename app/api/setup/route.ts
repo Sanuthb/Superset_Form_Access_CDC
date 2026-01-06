@@ -8,40 +8,42 @@ export async function GET(request: NextRequest) {
         const results = []
 
         // Check if admin already exists
-        const adminStmt = db.prepare('SELECT id FROM users WHERE username = ?')
-        const admin = adminStmt.get('admin')
+        const adminResult = await db.execute({
+            sql: 'SELECT id FROM users WHERE username = ?',
+            args: ['admin']
+        })
+        const admin = adminResult.rows[0]
 
         if (!admin) {
             // Create admin user
             const hashedPassword = await bcrypt.hash('admin123', 10)
             const id = randomUUID()
 
-            const insert = db.prepare(`
-                INSERT INTO users (id, username, password_hash, role)
-                VALUES (?, ?, ?, ?)
-            `)
-
-            insert.run(id, 'admin', hashedPassword, 'admin')
+            await db.execute({
+                sql: 'INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)',
+                args: [id, 'admin', hashedPassword, 'admin']
+            })
             results.push('Admin user created: admin / admin123')
         } else {
             results.push('Admin user already exists')
         }
 
         // Check if super-admin already exists
-        const superAdminStmt = db.prepare('SELECT id FROM users WHERE username = ?')
-        const superAdmin = superAdminStmt.get('superadmin')
+        const superAdminResult = await db.execute({
+            sql: 'SELECT id FROM users WHERE username = ?',
+            args: ['superadmin']
+        })
+        const superAdmin = superAdminResult.rows[0]
 
         if (!superAdmin) {
             // Create super-admin user
             const hashedPassword = await bcrypt.hash('super123', 10)
             const id = randomUUID()
 
-            const insert = db.prepare(`
-                INSERT INTO users (id, username, password_hash, role)
-                VALUES (?, ?, ?, ?)
-            `)
-
-            insert.run(id, 'superadmin', hashedPassword, 'super-admin')
+            await db.execute({
+                sql: 'INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)',
+                args: [id, 'superadmin', hashedPassword, 'super-admin']
+            })
             results.push('Super Admin user created: superadmin / super123')
         } else {
             results.push('Super Admin user already exists')

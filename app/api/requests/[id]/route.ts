@@ -19,93 +19,71 @@ export async function PATCH(
         }
 
         // Get request data before update for email purposes
-        const getRequestStmt = db.prepare('SELECT * FROM block_requests WHERE id = ?')
-        const requestData = getRequestStmt.get(id) as any
-
-        // Update request status
-        const stmt = db.prepare(`
-      UPDATE block_requests 
-      SET status = ?, 
-          revoke_date = ?,
-          super_admin_decision = ?,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `)
+        const getRequestResult = await db.execute({
+            sql: 'SELECT * FROM block_requests WHERE id = ?',
+            args: [id]
+        })
+        const requestData = getRequestResult.rows[0] as any
 
         // Get Super Admin's latest comment if exists
         let superAdminDecision = null
         if (performedBy === 'Super Admin' && (status === 'Resolved' || status === 'Rejected')) {
-            const commentStmt = db.prepare('SELECT text FROM comments WHERE request_id = ? AND author = ? ORDER BY timestamp DESC LIMIT 1')
-            const lastComment = commentStmt.get(id, 'Super Admin') as { text: string } | undefined
+            const commentResult = await db.execute({
+                sql: 'SELECT text FROM comments WHERE request_id = ? AND author = ? ORDER BY timestamp DESC LIMIT 1',
+                args: [id, 'Super Admin']
+            })
+            const lastComment = commentResult.rows[0] as unknown as { text: string } | undefined
             superAdminDecision = lastComment?.text || `Decision: ${status}`
         }
 
-        stmt.run(status, blockedUntil || null, superAdminDecision, id)
+        // Update request status
+        await db.execute({
+            sql: 'UPDATE block_requests SET status = ?, revoke_date = ?, super_admin_decision = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            args: [status, blockedUntil || null, superAdminDecision, id]
+        })
 
         // If blockedUntil is provided, create a student block record
         if (blockedUntil && performedBy === 'Super Admin') {
             // Get student info from request
-            const studentStmt = db.prepare('SELECT usn, email, reason FROM block_requests WHERE id = ?')
-            const student = studentStmt.get(id) as { usn: string, email: string, reason: string } | undefined
+            const studentResult = await db.execute({
+                sql: 'SELECT usn, email, reason FROM block_requests WHERE id = ?',
+                args: [id]
+            })
+            const student = studentResult.rows[0] as unknown as { usn: string, email: string, reason: string } | undefined
 
             if (student) {
                 // Check if student already has an active block
-                const existingBlockStmt = db.prepare(`
-                    SELECT id FROM student_blocks 
-                    WHERE usn = ? AND blocked_until > CURRENT_TIMESTAMP
-                    ORDER BY blocked_until DESC LIMIT 1
-                `)
-                const existingBlock = existingBlockStmt.get(student.usn) as { id: string } | undefined
+                const existingBlockResult = await db.execute({
+                    sql: 'SELECT id FROM student_blocks WHERE usn = ? AND blocked_until > CURRENT_TIMESTAMP ORDER BY blocked_until DESC LIMIT 1',
+                    args: [student.usn]
+                })
+                const existingBlock = existingBlockResult.rows[0] as unknown as { id: string } | undefined
 
                 if (!existingBlock) {
                     // Create new block record
-                    const blockStmt = db.prepare(`
-                        INSERT INTO student_blocks (id, usn, email, blocked_until, reason, request_id, created_by)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                    `)
-                    blockStmt.run(
-                        randomUUID(),
-                        student.usn,
-                        student.email,
-                        blockedUntil,
-                        student.reason,
-                        id,
-                        performedBy || 'Super Admin'
-                    )
+                    await db.execute({
+                        sql: 'INSERT INTO student_blocks (id, usn, email, blocked_until, reason, request_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                        args: [randomUUID(), student.usn, student.email, blockedUntil, student.reason, id, performedBy || 'Super Admin']
+                    })
                 } else {
                     // Update existing block if new date is later
-                    const updateBlockStmt = db.prepare(`
-                        UPDATE student_blocks 
-                        SET blocked_until = ?, reason = ?, request_id = ?, created_by = ?
-                        WHERE id = ?
-                    `)
-                    updateBlockStmt.run(
-                        blockedUntil,
-                        student.reason,
-                        id,
-                        performedBy || 'Super Admin',
-                        existingBlock.id
-                    )
+                    await db.execute({
+                        sql: 'UPDATE student_blocks SET blocked_until = ?, reason = ?, request_id = ?, created_by = ? WHERE id = ?',
+                        args: [blockedUntil, student.reason, id, performedBy || 'Super Admin', existingBlock.id]
+                    })
                 }
             }
         }
 
         // Create audit log
-        const auditStmt = db.prepare(`
-      INSERT INTO audit_logs (id, action, performed_by, request_id)
-      VALUES (?, ?, ?, ?)
-    `)
-
         const actionText = blockedUntil 
             ? `Status updated to ${status} - Student blocked until ${new Date(blockedUntil).toLocaleDateString()}`
             : `Status updated to ${status}`
 
-        auditStmt.run(
-            randomUUID(),
-            actionText,
-            performedBy || 'Admin',
-            id
-        )
+        await db.execute({
+            sql: 'INSERT INTO audit_logs (id, action, performed_by, request_id) VALUES (?, ?, ?, ?)',
+            args: [randomUUID(), actionText, performedBy || 'Admin', id]
+        })
 
         // ========== EMAIL NOTIFICATION LOGIC ==========
         
@@ -114,8 +92,11 @@ export async function PATCH(
             console.log(`[Email] Complaint forwarded - triggering super admin notification`)
             try {
                 // Get super admin email from settings
-                const settingsStmt = db.prepare('SELECT value FROM settings WHERE key = ?')
-                const superAdminEmailRow = settingsStmt.get('super_admin_email') as { value: string } | undefined
+                const settingsResult = await db.execute({
+                    sql: 'SELECT value FROM settings WHERE key = ?',
+                    args: ['super_admin_email']
+                })
+                const superAdminEmailRow = settingsResult.rows[0] as unknown as { value: string } | undefined
                 
                 if (superAdminEmailRow && requestData) {
                     const { sendComplaintForwardedEmail } = await import('@/lib/mail')
@@ -188,12 +169,18 @@ export async function PATCH(
                 } = await import('@/lib/mail')
 
                 // Get admin email from settings
-                const settingsStmt = db.prepare('SELECT value FROM settings WHERE key = ?')
-                const adminEmailRow = settingsStmt.get('admin_email') as { value: string } | undefined
+                const adminEmailResult = await db.execute({
+                    sql: 'SELECT value FROM settings WHERE key = ?',
+                    args: ['admin_email']
+                })
+                const adminEmailRow = adminEmailResult.rows[0] as unknown as { value: string } | undefined
 
                 // Get latest Super Admin comment for decision
-                const commentStmt = db.prepare('SELECT text FROM comments WHERE request_id = ? AND author = ? ORDER BY timestamp DESC LIMIT 1')
-                const lastComment = commentStmt.get(id, 'Super Admin') as { text: string } | undefined
+                const commentResult = await db.execute({
+                    sql: 'SELECT text FROM comments WHERE request_id = ? AND author = ? ORDER BY timestamp DESC LIMIT 1',
+                    args: [id, 'Super Admin']
+                })
+                const lastComment = commentResult.rows[0] as unknown as { text: string } | undefined
                 const decision = lastComment?.text || `Decision: ${status}`
 
                 if (requestData) {
@@ -244,8 +231,11 @@ export async function GET(
     try {
         const { id } = await params
 
-        const stmt = db.prepare('SELECT * FROM block_requests WHERE id = ?')
-        const blockRequest = stmt.get(id)
+        const result = await db.execute({
+            sql: 'SELECT * FROM block_requests WHERE id = ?',
+            args: [id]
+        })
+        const blockRequest = result.rows[0]
 
         if (!blockRequest) {
             return NextResponse.json(
@@ -255,12 +245,11 @@ export async function GET(
         }
 
         // Get audit logs
-        const auditStmt = db.prepare(`
-      SELECT * FROM audit_logs 
-      WHERE request_id = ? 
-      ORDER BY timestamp DESC
-    `)
-        const auditLogs = auditStmt.all(id)
+        const auditResult = await db.execute({
+            sql: 'SELECT * FROM audit_logs WHERE request_id = ? ORDER BY timestamp DESC',
+            args: [id]
+        })
+        const auditLogs = auditResult.rows
 
         return NextResponse.json({
             success: true,
@@ -285,8 +274,11 @@ export async function DELETE(
         const path = await import('path')
 
         // 1. Get request to find file_url
-        const stmt = db.prepare('SELECT file_url FROM block_requests WHERE id = ?')
-        const requestData = stmt.get(id) as { file_url?: string } | undefined
+        const result = await db.execute({
+            sql: 'SELECT file_url FROM block_requests WHERE id = ?',
+            args: [id]
+        })
+        const requestData = result.rows[0] as { file_url?: string } | undefined
 
         if (!requestData) {
             return NextResponse.json(
@@ -311,20 +303,28 @@ export async function DELETE(
 
         // 3. Delete from database (delete all related records first due to foreign keys)
         // Delete comments
-        const deleteComments = db.prepare('DELETE FROM comments WHERE request_id = ?')
-        deleteComments.run(id)
+        await db.execute({
+            sql: 'DELETE FROM comments WHERE request_id = ?',
+            args: [id]
+        })
 
         // Delete audit logs
-        const deleteAudit = db.prepare('DELETE FROM audit_logs WHERE request_id = ?')
-        deleteAudit.run(id)
+        await db.execute({
+            sql: 'DELETE FROM audit_logs WHERE request_id = ?',
+            args: [id]
+        })
         
         // Delete student blocks (foreign key constraint)
-        const deleteBlocks = db.prepare('DELETE FROM student_blocks WHERE request_id = ?')
-        deleteBlocks.run(id)
+        await db.execute({
+            sql: 'DELETE FROM student_blocks WHERE request_id = ?',
+            args: [id]
+        })
         
         // Finally delete the main request
-        const deleteRequest = db.prepare('DELETE FROM block_requests WHERE id = ?')
-        deleteRequest.run(id)
+        await db.execute({
+            sql: 'DELETE FROM block_requests WHERE id = ?',
+            args: [id]
+        })
 
         return NextResponse.json({ success: true, message: 'Request deleted successfully' })
 
