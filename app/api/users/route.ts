@@ -24,8 +24,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
     try {
-        // Only super-admins can create users
-        await requireRole(['super-admin'])
+        // Both admins and super-admins can create users
+        await requireRole(['admin', 'super-admin'])
         
         const body = await request.json()
         const { username, password, role } = body
