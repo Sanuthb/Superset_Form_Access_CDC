@@ -65,10 +65,60 @@ export async function POST(request: NextRequest) {
     }
 }
 
+export async function PUT(request: NextRequest) {
+    try {
+        // Both admins and super-admins can edit users
+        await requireRole(['admin', 'super-admin'])
+        
+        const body = await request.json()
+        const { id, username, password, role } = body
+
+        if (!id || !username || !role) {
+            return NextResponse.json({ error: 'ID, username, and role are required' }, { status: 400 })
+        }
+
+        // Validate role
+        if (!['admin', 'super-admin'].includes(role)) {
+            return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
+        }
+
+        // Check if username is taken by another user
+        const checkResult = await db.execute({
+            sql: 'SELECT id FROM users WHERE username = ? AND id != ?',
+            args: [username, id]
+        })
+        if (checkResult.rows.length > 0) {
+            return NextResponse.json({ error: 'Username already exists' }, { status: 409 })
+        }
+
+        // Update user - if password provided, hash and update it
+        if (password && password.trim() !== '') {
+            const hashedPassword = await bcrypt.hash(password, 10)
+            await db.execute({
+                sql: 'UPDATE users SET username = ?, password_hash = ?, role = ? WHERE id = ?',
+                args: [username, hashedPassword, role, id]
+            })
+        } else {
+            // Update without changing password
+            await db.execute({
+                sql: 'UPDATE users SET username = ?, role = ? WHERE id = ?',
+                args: [username, role, id]
+            })
+        }
+
+        return NextResponse.json({ success: true, message: 'User updated' })
+    } catch (error: any) {
+        if (error.message === 'Unauthorized' || error.message === 'Forbidden') {
+            return NextResponse.json({ error: error.message }, { status: 401 })
+        }
+        return NextResponse.json({ error: 'Failed to update user' }, { status: 500 })
+    }
+}
+
 export async function DELETE(request: NextRequest) {
     try {
-        // Only super-admins can delete users
-        await requireRole(['super-admin'])
+        // Both admins and super-admins can delete users
+        await requireRole(['admin', 'super-admin'])
         
         const { searchParams } = new URL(request.url)
         const id = searchParams.get('id')

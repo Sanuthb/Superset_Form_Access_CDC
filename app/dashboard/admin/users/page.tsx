@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { UserPlus, Trash2, X, Loader2, Shield } from "lucide-react"
+import { UserPlus, Trash2, X, Loader2, Shield, Pencil } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface User {
@@ -17,9 +17,12 @@ export default function UserManagementPage() {
     const [users, setUsers] = useState<User[]>([])
     const [loading, setLoading] = useState(true)
     const [showAddModal, setShowAddModal] = useState(false)
+    const [showEditModal, setShowEditModal] = useState(false)
+    const [editingUser, setEditingUser] = useState<User | null>(null)
     
     // Form State
     const [newUserValues, setNewUserValues] = useState({ username: "", password: "", role: "admin" })
+    const [editUserValues, setEditUserValues] = useState({ id: "", username: "", password: "", role: "admin" })
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     useEffect(() => {
@@ -62,6 +65,38 @@ export default function UserManagementPage() {
         }
     }
 
+    const handleEdit = (user: User) => {
+        setEditingUser(user)
+        setEditUserValues({ id: user.id, username: user.username, password: "", role: user.role })
+        setShowEditModal(true)
+    }
+
+    const handleUpdateUser = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setIsSubmitting(true)
+        try {
+            const res = await fetch('/api/users', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(editUserValues)
+            })
+            
+            if (res.ok) {
+                setShowEditModal(false)
+                setEditingUser(null)
+                setEditUserValues({ id: "", username: "", password: "", role: "admin" })
+                fetchUsers()
+            } else {
+                const data = await res.json()
+                alert(data.error || 'Failed to update user')
+            }
+        } catch (error) {
+            alert('Error updating user')
+        } finally {
+            setIsSubmitting(false)
+        }
+    }
+
     const handleDelete = async (id: string) => {
         if (!confirm('Are you sure you want to remove this administrator?')) return 
         try {
@@ -96,6 +131,80 @@ export default function UserManagementPage() {
                     <UserPlus className="h-4 w-4" /> Add Administrator
                 </Button>
             </div>
+
+            {/* Edit User Modal */}
+            {showEditModal && (
+                <div className="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-6 border border-gray-200">
+                        <div className="flex items-center justify-between mb-6">
+                            <h3 className="text-lg font-semibold text-gray-900">Edit Administrator</h3>
+                            <button onClick={() => setShowEditModal(false)} className="text-gray-400 hover:text-gray-600">
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleUpdateUser} className="space-y-4">
+                            <div className="space-y-2">
+                                <label className="text-xs font-medium text-gray-500">Username</label>
+                                <input
+                                    required
+                                    value={editUserValues.username}
+                                    onChange={(e) => setEditUserValues({ ...editUserValues, username: e.target.value })}
+                                    className="w-full h-10 px-3 rounded-lg border border-gray-300 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all"
+                                    placeholder="Enter username"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-medium text-gray-500">New Password (Leave empty to keep current)</label>
+                                <input
+                                    type="password"
+                                    value={editUserValues.password}
+                                    onChange={(e) => setEditUserValues({ ...editUserValues, password: e.target.value })}
+                                    className="w-full h-10 px-3 rounded-lg border border-gray-300 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all"
+                                    placeholder="Enter new password (optional)"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-medium text-gray-500">Role</label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {['admin', 'super-admin', 'sub-admin'].map((role) => (
+                                        <button
+                                            key={role}
+                                            type="button"
+                                            onClick={() => setEditUserValues({ ...editUserValues, role })}
+                                            className={cn(
+                                                "h-10 rounded-lg border text-xs font-medium transition-all capitalize",
+                                                editUserValues.role === role
+                                                    ? "border-blue-500 bg-blue-50 text-blue-700"
+                                                    : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
+                                            )}
+                                        >
+                                            {role === 'super-admin' ? 'Super Admin' : 'Admin'}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3 pt-2">
+                                <Button 
+                                    type="submit" 
+                                    className="flex-1"
+                                    disabled={isSubmitting}
+                                >
+                                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update User"}
+                                </Button>
+                                <Button 
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowEditModal(false)}
+                                >
+                                    Cancel
+                                </Button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Add User Modal */}
             {showAddModal && (
@@ -218,15 +327,26 @@ export default function UserManagementPage() {
                                                 <div className="text-gray-600 text-xs">{new Date(user.created_at).toLocaleDateString()}</div>
                                             </td>
                                             <td className="px-6 py-4 text-right">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() => handleDelete(user.id)}
-                                                    className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50 hover:scale-110 active:scale-95 transition-all"
-                                                    title="Delete User"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => handleEdit(user)}
+                                                        className="h-8 w-8 text-gray-400 hover:text-blue-600 hover:bg-blue-50 hover:scale-110 active:scale-95 transition-all"
+                                                        title="Edit User"
+                                                    >
+                                                        <Pencil className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => handleDelete(user.id)}
+                                                        className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50 hover:scale-110 active:scale-95 transition-all"
+                                                        title="Delete User"
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
