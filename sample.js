@@ -1,17 +1,12 @@
-import Database from 'better-sqlite3'
-import path from 'path'
+import bcrypt from 'bcryptjs';
 
-const dbPath = path.join(process.cwd(), 'data.db')
-const db = new Database(dbPath)
+const password = 'admin123';
+const superadmin = "superadmin";
 
-// Disable foreign key checks
-db.pragma('foreign_keys = OFF');
+const hashedpassword = bcrypt.hashSync(password, 10);
+const hashedsuperadmin = bcrypt.hashSync(superadmin, 10);
 
-db.exec(`
-  DROP TABLE IF EXISTS audit_logs;
-  DROP TABLE IF EXISTS block_requests;
-  DROP TABLE IF EXISTS comments;
-`);
-
-// Re-enable them
-db.pragma('foreign_keys = ON');
+console.log('Hashed Password:', hashedpassword);
+console.log('Hashed Superadmin:', hashedsuperadmin);
+console.log('Random UUID:', crypto.randomUUID());
+console.log('Random UUID:', crypto.randomUUID());

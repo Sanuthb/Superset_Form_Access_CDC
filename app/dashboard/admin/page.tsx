@@ -141,6 +141,7 @@ export default function AdminDashboard() {
             case "Under Review": return "bg-amber-50 text-amber-700 border-amber-100"
             case "Resolved": return "bg-emerald-50 text-emerald-700 border-emerald-100"
             case "Forwarded": return "bg-indigo-50 text-indigo-700 border-indigo-100"
+            case "Rejected": return "bg-rose-50 text-rose-700 border-rose-100"
             default: return "bg-slate-50 text-slate-700 border-slate-100"
         }
     }
@@ -250,15 +251,27 @@ export default function AdminDashboard() {
                                 )}
                             </div>
 
-                            {/* Super Admin Decision Section - Show when super admin has reviewed */}
-                            {(selectedRequest.status === 'Resolved' || selectedRequest.status === 'Forwarded') && (selectedRequest.super_admin_decision || selectedRequest.revoke_date) && (
+                            {/* Super Admin / Admin Decision Section - Show when reviewed */}
+                            {(selectedRequest.status === 'Resolved' || selectedRequest.status === 'Forwarded' || selectedRequest.status === 'Rejected') && (selectedRequest.super_admin_decision || selectedRequest.revoke_date) && (
                                 <div className="space-y-3 pt-4 border-t border-gray-200">
-                                    <label className="text-xs font-medium text-gray-500">Super Admin Decision</label>
+                                    <label className="text-xs font-medium text-gray-500">
+                                        {selectedRequest.status === 'Rejected' ? 'Rejection Details' : 'Super Admin Decision'}
+                                    </label>
                                     
                                     {selectedRequest.super_admin_decision && (
-                                        <div className="p-4 bg-emerald-50 rounded-lg border border-emerald-200">
-                                            <p className="text-sm text-emerald-900 font-medium mb-1">✓ Complaint Resolved</p>
-                                            <p className="text-sm text-emerald-700">{selectedRequest.super_admin_decision}</p>
+                                        <div className={cn(
+                                            "p-4 rounded-lg border",
+                                            selectedRequest.status === 'Rejected'
+                                                ? "bg-rose-50 border-rose-200 text-rose-900"
+                                                : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                                        )}>
+                                            <p className="text-sm font-medium mb-1">
+                                                {selectedRequest.status === 'Rejected' ? '❌ Request Rejected' : '✓ Complaint Resolved'}
+                                            </p>
+                                            <p className={cn(
+                                                "text-sm",
+                                                selectedRequest.status === 'Rejected' ? "text-rose-700" : "text-emerald-700"
+                                            )}>{selectedRequest.super_admin_decision}</p>
                                         </div>
                                     )}
                                     
@@ -317,7 +330,12 @@ export default function AdminDashboard() {
                                     Mark Under Review
                                 </Button>
                             )}
-                            {selectedRequest.status !== 'Forwarded' && selectedRequest.status !== 'Resolved' && (
+                            {(selectedRequest.status === 'Submitted' || selectedRequest.status === 'Under Review') && (
+                                <Button onClick={() => updateStatus(selectedRequest.id, 'Rejected')} variant="outline" className="flex-1 border-red-200 text-red-600 hover:bg-red-50">
+                                    Reject
+                                </Button>
+                            )}
+                            {selectedRequest.status !== 'Forwarded' && selectedRequest.status !== 'Resolved' && selectedRequest.status !== 'Rejected' && (
                                 <Button onClick={() => updateStatus(selectedRequest.id, 'Forwarded')} variant="secondary" className="flex-1">
                                     Escalate
                                 </Button>

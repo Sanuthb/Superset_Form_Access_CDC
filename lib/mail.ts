@@ -359,3 +359,80 @@ export async function sendComplaintResolvedEmailToAdmin(
         return { success: false, error }
     }
 }
+
+// Send email to student when complaint is rejected at the Admin level
+export async function sendComplaintRejectedEmailByAdminToStudent(
+    studentEmail: string,
+    studentName: string,
+    studentUSN: string,
+    adminComment: string,
+    formLink: string
+) {
+    console.log(`[Mail] Sending complaint rejected email (Admin level) to student ${studentEmail}...`)
+
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        console.error('[Mail] ERROR: EMAIL_USER or EMAIL_PASS not found in environment variables.')
+        return { success: false, error: 'Environment variables missing' }
+    }
+
+    const transporter = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 587,
+        secure: false,
+        auth: {
+            user: process.env.EMAIL_USER,
+            pass: process.env.EMAIL_PASS,
+        },
+    })
+
+    const mailOptions = {
+        from: `"CDC Administration" <${process.env.EMAIL_USER}>`,
+        to: studentEmail,
+        subject: '❌ Update on your CDC Request: Rejected',
+        html: `
+            <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #f9fafb;">
+                <div style="background: white; border-radius: 8px; padding: 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-top: 4px solid #ef4444;">
+                    <h2 style="color: #ef4444; margin-top: 0; padding-bottom: 10px;">
+                        Request Status: Rejected
+                    </h2>
+                    
+                    <p style="color: #4b5563; font-size: 16px;">Dear ${studentName},</p>
+                    
+                    <p style="color: #4b5563;">Your unblocking request (USN: <strong>${studentUSN}</strong>) has been reviewed by the CDC Administration and has been <strong>rejected</strong> due to invalid reasons or incomplete documentation.</p>
+                    
+                    <div style="background: #fef2f2; border-left: 4px solid #ef4444; padding: 20px; margin: 20px 0; border-radius: 4px;">
+                        <h3 style="color: #991b1b; margin-top: 0; font-size: 15px;">Reason for Rejection / Admin Comments:</h3>
+                        <p style="color: #b91c1c; margin: 0; line-height: 1.6;">${adminComment}</p>
+                    </div>
+
+                    <div style="background: #eff6ff; border-left: 4px solid #3b82f6; padding: 20px; margin: 20px 0; border-radius: 4px;">
+                        <h3 style="color: #1e40af; margin-top: 0; font-size: 15px;">ℹ️ Next Steps</h3>
+                        <p style="color: #1e3a8a; margin: 0; line-height: 1.6;">
+                            Please submit a new request with the required additional documents and correct details using the link below.
+                        </p>
+                    </div>
+                    
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${formLink}" 
+                           style="display: inline-block; background: #2563eb; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; font-weight: 600; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3); transition: background-color 0.2s;">
+                            Resubmit Request & Upload Documents
+                        </a>
+                    </div>
+                    
+                    <p style="color: #6b7280; font-size: 13px; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
+                        This is an automated message from the CDC Administration System. If you have further queries, please visit the CDC office directly.
+                    </p>
+                </div>
+            </div>
+        `,
+    }
+
+    try {
+        await transporter.sendMail(mailOptions)
+        console.log(`[Mail] Complaint rejected email sent to student ${studentEmail}`)
+        return { success: true }
+    } catch (error) {
+        console.error('[Mail] Error sending student rejection email:', error)
+        return { success: false, error }
+    }
+}

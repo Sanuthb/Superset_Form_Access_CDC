@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Home, FileText, Shield, FolderGit2, LogOut, File } from "lucide-react"
+import { Home, FileText, Shield, FolderGit2, LogOut, File, History } from "lucide-react"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
 
@@ -30,11 +30,13 @@ export function Sidebar({ role }: SidebarProps) {
             { href: "/dashboard/admin/complaints", label: "Complaints", icon: FolderGit2 },
             { href: "/dashboard/admin/users", label: "Users", icon: Shield },
             { href: "/dashboard/admin/files", label: "Files", icon: File },
+            { href: "/dashboard/admin/audit-logs", label: "Audit Logs", icon: History },
             { href: "/dashboard/admin/settings", label: "Settings", icon: FileText },
         ],
         "super-admin": [
             { href: "/dashboard/super-admin", label: "Overview", icon: Home },
             { href: "/dashboard/super-admin/complaints", label: "All Complaints", icon: FolderGit2 },
+            { href: "/dashboard/super-admin/audit-logs", label: "Audit Logs", icon: History },
         ],
         "sub-admin": [
             { href: "/dashboard/sub-admin", label: "Overview", icon: Home },

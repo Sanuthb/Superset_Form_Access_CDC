@@ -226,6 +226,7 @@ export default function AdminComplaintsPage() {
             case "Under Review": return "bg-amber-50 text-amber-700 border-amber-100"
             case "Resolved": return "bg-emerald-50 text-emerald-700 border-emerald-100"
             case "Forwarded": return "bg-indigo-50 text-indigo-700 border-indigo-100"
+            case "Rejected": return "bg-rose-50 text-rose-700 border-rose-100"
             default: return "bg-slate-50 text-slate-700 border-slate-100"
         }
     }
@@ -308,6 +309,46 @@ export default function AdminComplaintsPage() {
                                     </div>
                                 )}
                             </div>
+                            {/* Super Admin / Admin Decision Section - Show when reviewed */}
+                            {(selectedRequest.status === 'Resolved' || selectedRequest.status === 'Forwarded' || selectedRequest.status === 'Rejected') && (selectedRequest.super_admin_decision || selectedRequest.revoke_date) && (
+                                <div className="space-y-3 pt-4 border-t border-gray-200">
+                                    <label className="text-xs font-medium text-gray-500">
+                                        {selectedRequest.status === 'Rejected' ? 'Rejection Details' : 'Super Admin Decision'}
+                                    </label>
+                                    
+                                    {selectedRequest.super_admin_decision && (
+                                        <div className={cn(
+                                            "p-4 rounded-lg border",
+                                            selectedRequest.status === 'Rejected'
+                                                ? "bg-rose-50 border-rose-200 text-rose-900"
+                                                : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                                        )}>
+                                            <p className="text-sm font-medium mb-1">
+                                                {selectedRequest.status === 'Rejected' ? '❌ Request Rejected' : '✓ Complaint Resolved'}
+                                            </p>
+                                            <p className={cn(
+                                                "text-sm",
+                                                selectedRequest.status === 'Rejected' ? "text-rose-700" : "text-emerald-700"
+                                            )}>{selectedRequest.super_admin_decision}</p>
+                                        </div>
+                                    )}
+                                    
+                                    {selectedRequest.revoke_date && (
+                                        <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
+                                            <p className="text-sm text-amber-900 font-medium mb-1">⚠️ Student Access Blocked</p>
+                                            <p className="text-sm text-amber-700">
+                                                Student access has been restricted until{' '}
+                                                <strong className="font-bold">
+                                                    {new Date(selectedRequest.revoke_date).toLocaleDateString()}
+                                                </strong>
+                                            </p>
+                                            <p className="text-xs text-amber-600 mt-2">
+                                                Admin needs to enforce this restriction in the system.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="space-y-3 pt-4 border-t border-gray-200">
                                 <div className="flex items-center justify-between">
@@ -347,7 +388,12 @@ export default function AdminComplaintsPage() {
                                     Mark Under Review
                                 </Button>
                             )}
-                            {selectedRequest.status !== 'Forwarded' && selectedRequest.status !== 'Resolved' && (
+                            {(selectedRequest.status === 'Submitted' || selectedRequest.status === 'Under Review') && (
+                                <Button onClick={() => updateStatus(selectedRequest.id, 'Rejected')} variant="outline" className="flex-1 border-red-200 text-red-600 hover:bg-red-50">
+                                    Reject
+                                </Button>
+                            )}
+                            {selectedRequest.status !== 'Forwarded' && selectedRequest.status !== 'Resolved' && selectedRequest.status !== 'Rejected' && (
                                 <Button onClick={() => updateStatus(selectedRequest.id, 'Forwarded')} variant="secondary" className="flex-1">
                                     Escalate
                                 </Button>

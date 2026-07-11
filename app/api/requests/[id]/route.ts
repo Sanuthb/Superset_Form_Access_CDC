@@ -25,21 +25,22 @@ export async function PATCH(
         })
         const requestData = getRequestResult.rows[0] as any
 
-        // Get Super Admin's latest comment if exists
-        let superAdminDecision = null
-        if (performedBy === 'Super Admin' && (status === 'Resolved' || status === 'Rejected')) {
+        // Get Super Admin's/Admin's latest comment if exists for decision
+        let decisionComment = null
+        if (status === 'Resolved' || status === 'Rejected') {
+            const author = performedBy === 'Super Admin' ? 'Super Admin' : 'Admin'
             const commentResult = await db.execute({
                 sql: 'SELECT text FROM comments WHERE request_id = ? AND author = ? ORDER BY timestamp DESC LIMIT 1',
-                args: [id, 'Super Admin']
+                args: [id, author]
             })
             const lastComment = commentResult.rows[0] as unknown as { text: string } | undefined
-            superAdminDecision = lastComment?.text || `Decision: ${status}`
+            decisionComment = lastComment?.text || `Decision: ${status}`
         }
 
         // Update request status
         await db.execute({
             sql: 'UPDATE block_requests SET status = ?, revoke_date = ?, super_admin_decision = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            args: [status, blockedUntil || null, superAdminDecision, id]
+            args: [status, blockedUntil || null, decisionComment, id]
         })
 
         // If blockedUntil is provided, create a student block record
@@ -210,6 +211,39 @@ export async function PATCH(
                 }
             } catch (mailErr) {
                 console.error(`[Email] Error sending resolution notifications:`, mailErr)
+            }
+        }
+
+        // 4. Send emails when Admin rejects complaint
+        if (status === 'Rejected' && performedBy === 'Admin') {
+            console.log(`[Email] Complaint rejected by Admin - triggering student notification`)
+            try {
+                const { sendComplaintRejectedEmailByAdminToStudent } = await import('@/lib/mail')
+                
+                // Get Admin's latest comment for decision
+                const commentResult = await db.execute({
+                    sql: 'SELECT text FROM comments WHERE request_id = ? AND author = ? ORDER BY timestamp DESC LIMIT 1',
+                    args: [id, 'Admin']
+                })
+                const lastComment = commentResult.rows[0] as unknown as { text: string } | undefined
+                const adminDecisionComment = lastComment?.text || `Decision: Rejected by Admin due to invalid reasons / missing documents.`
+
+                if (requestData) {
+                    const origin = request.nextUrl.origin || 'http://localhost:3000'
+                    const formLink = `${origin}/student`
+                    
+                    // Send email to student
+                    await sendComplaintRejectedEmailByAdminToStudent(
+                        requestData.email,
+                        requestData.name,
+                        requestData.usn,
+                        adminDecisionComment,
+                        formLink
+                    )
+                    console.log(`[Email] Admin rejection notification sent to student`)
+                }
+            } catch (mailErr) {
+                console.error(`[Email] Error sending admin rejection notification:`, mailErr)
             }
         }
 

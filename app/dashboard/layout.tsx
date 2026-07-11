@@ -23,11 +23,16 @@ export default function DashboardLayout({
     // Dynamic title based on role/path
     const getTitle = () => {
         const isComplaints = pathname.includes("/complaints")
+        const isAuditLogs = pathname.includes("/audit-logs")
         if (role === 'super-admin') {
-            return isComplaints ? 'Global Complaints Registry' : 'Executive Oversight Overview'
+            if (isComplaints) return 'Global Complaints Registry'
+            if (isAuditLogs) return 'System Audit Logs'
+            return 'Executive Oversight Overview'
         }
         if (role === 'admin') {
-            return isComplaints ? 'All Student Complaints' : 'Administrative Pending Actions'
+            if (isComplaints) return 'All Student Complaints'
+            if (isAuditLogs) return 'System Audit Logs'
+            return 'Administrative Pending Actions'
         }
         return 'Student Support Portal'
     }
