@@ -33,13 +33,13 @@ export default function Login() {
                 return
             }
 
-            // Redirect based on role
+            // Redirect based on role using full navigation to ensure session cookies are synced
             if (data.user.role === 'super-admin') {
-                router.push('/dashboard/super-admin')
+                window.location.href = '/dashboard/super-admin'
             } else if (data.user.role === 'admin') {
-                router.push('/dashboard/admin')
+                window.location.href = '/dashboard/admin'
             } else {
-                router.push('/dashboard')
+                window.location.href = '/dashboard'
             }
         } catch (err) {
             setError('An unexpected error occurred')
@@ -103,8 +103,8 @@ export default function Login() {
                             />
                         </div>
 
-                        <Button 
-                            type="submit" 
+                        <Button
+                            type="submit"
                             className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white font-medium"
                             disabled={loading}
                         >

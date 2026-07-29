@@ -30,6 +30,7 @@ export default function DashboardLayout({
             return 'Executive Oversight Overview'
         }
         if (role === 'admin') {
+            if (pathname.includes("/analytics")) return 'Student Analytics & Profile Command Center'
             if (isComplaints) return 'All Student Complaints'
             if (isAuditLogs) return 'System Audit Logs'
             return 'Administrative Pending Actions'

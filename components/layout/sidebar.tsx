@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Home, FileText, Shield, FolderGit2, LogOut, File, History } from "lucide-react"
+import { Home, FileText, Shield, FolderGit2, LogOut, File, History, BarChart3 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
 
@@ -27,6 +27,7 @@ export function Sidebar({ role }: SidebarProps) {
         ],
         admin: [
             { href: "/dashboard/admin", label: "Overview", icon: Home },
+            { href: "/dashboard/admin/analytics", label: "Student Analytics", icon: BarChart3 },
             { href: "/dashboard/admin/complaints", label: "Complaints", icon: FolderGit2 },
             { href: "/dashboard/admin/users", label: "Users", icon: Shield },
             { href: "/dashboard/admin/files", label: "Files", icon: File },
@@ -49,9 +50,9 @@ export function Sidebar({ role }: SidebarProps) {
     return (
         <div className="w-64 border-r border-gray-200 bg-white h-screen fixed left-0 top-0 flex flex-col z-40 hidden md:flex">
             <div className="h-16 flex items-center flex-col px-6 border-b border-gray-200">
-                  <div className="flex justify-center ">
-                <Image src="/nhce_25_1.png" alt="NHCE Logo" width={400} height={400} loading="lazy" />
-            </div>
+                <div className="flex justify-center ">
+                    <Image src="/nhce_25_1.png" alt="NHCE Logo" width={400} height={400} loading="lazy" />
+                </div>
             </div>
 
             <nav className="flex-1 p-4 space-y-1">

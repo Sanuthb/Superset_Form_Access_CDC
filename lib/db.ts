@@ -2,8 +2,8 @@ import { createClient } from '@libsql/client'
 
 // Initialize Turso client
 const db = createClient({
-  url: process.env.TURSO_DATABASE_URL!,
-  authToken: process.env.TURSO_AUTH_TOKEN!,
+  url: process.env.TURSO_DATABASE_URL || 'file:data.db',
+  authToken: process.env.TURSO_AUTH_TOKEN,
 })
 
 // Initialize tables
@@ -104,7 +104,7 @@ async function initializeTables() {
       sql: 'SELECT key FROM settings WHERE key = ?',
       args: [key]
     })
-    
+
     if (result.rows.length === 0) {
       await db.execute({
         sql: 'INSERT INTO settings (key, value) VALUES (?, ?)',
