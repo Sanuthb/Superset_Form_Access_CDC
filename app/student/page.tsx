@@ -244,7 +244,7 @@ export default function StudentDashboard() {
         }
 
         if (step === 5) {
-            const resumeErr = validateFile(resumeFile, [".pdf", ".doc", ".docx", "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"], 10, false)
+            const resumeErr = validateFile(resumeFile, [".pdf", ".doc", ".docx", "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"], 10, true)
             if (resumeErr) stepErrors.resumeFile = resumeErr
 
             if (!isDeclared) {
@@ -786,7 +786,7 @@ export default function StudentDashboard() {
                                         <Award className="h-5 w-5" />
                                     </div>
                                     <div>
-                                        <CardTitle className="text-xl">Step 4: Technical Skills</CardTitle>
+                                        <CardTitle className="text-xl">Step 4: Technical Skills <span className="text-red-500">*</span></CardTitle>
                                         <CardDescription>Add your technical skills and rate your proficiency (1–5 Stars).</CardDescription>
                                     </div>
                                 </div>
@@ -805,7 +805,7 @@ export default function StudentDashboard() {
                                 {skills.map((skill) => (
                                     <div key={skill.id} className="p-4 bg-gray-50 rounded-lg border border-gray-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                                         <div className="w-full md:w-1/2 space-y-1">
-                                            <Label htmlFor={`skill-${skill.id}`} className="text-xs text-gray-500">Skill Name</Label>
+                                            <Label htmlFor={`skill-${skill.id}`} className="text-xs text-gray-500">Skill Name <span className="text-red-500">*</span></Label>
                                             <Input
                                                 id={`skill-${skill.id}`}
                                                 value={skill.name}
@@ -816,7 +816,7 @@ export default function StudentDashboard() {
 
                                         <div className="flex items-center justify-between w-full md:w-auto gap-6 pt-2 md:pt-0">
                                             <div className="space-y-1">
-                                                <Label className="text-xs text-gray-500 block">Proficiency Rating</Label>
+                                                <Label className="text-xs text-gray-500 block">Proficiency Rating <span className="text-red-500">*</span></Label>
                                                 <div className="flex items-center gap-1">
                                                     {[1, 2, 3, 4, 5].map((star) => (
                                                         <button
@@ -875,7 +875,7 @@ export default function StudentDashboard() {
                                 </CardHeader>
                                 <CardContent className="pt-6 space-y-4">
                                     <div className="space-y-2">
-                                        <Label>Upload Latest Resume <span className="text-gray-400 font-normal text-xs">(Optional)</span></Label>
+                                        <Label>Upload Latest Resume <span className="text-red-500">*</span></Label>
                                         <div className="border border-dashed border-gray-300 rounded-lg p-6 bg-gray-50 text-center hover:border-emerald-400 hover:bg-emerald-50/20 transition-all duration-300 group cursor-pointer">
                                             <input
                                                 type="file"

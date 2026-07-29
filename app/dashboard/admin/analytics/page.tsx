@@ -546,6 +546,109 @@ export default function StudentAnalyticsDashboard() {
                 </div>
             )}
 
+            {/* INTERACTIVE CHARTS & ANALYTICS - PLACED AT THE TOP */}
+            {(activeTab === "overview" || activeTab === "analytics") && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                    {/* CHART 1: Department Distribution */}
+                    <Card className="border-gray-200 shadow-sm">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-base font-bold text-gray-900">Department-wise Students</CardTitle>
+                            <CardDescription className="text-xs">Breakdown of student registrations per department</CardDescription>
+                        </CardHeader>
+                        <CardContent className="h-64">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={deptChartData}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
+
+                    {/* CHART 2: Request Status */}
+                    <Card className="border-gray-200 shadow-sm">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-base font-bold text-gray-900">Request Status Distribution</CardTitle>
+                            <CardDescription className="text-xs">Current processing state of submitted requests</CardDescription>
+                        </CardHeader>
+                        <CardContent className="h-64">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={statusChartData}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={50}
+                                        outerRadius={80}
+                                        paddingAngle={5}
+                                        dataKey="value"
+                                        label
+                                    >
+                                        {statusChartData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip />
+                                    <Legend />
+                                </PieChart>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
+
+                    {/* CHART 3: Coding Platform Distribution */}
+                    <Card className="border-gray-200 shadow-sm">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-base font-bold text-gray-900">Coding Platform Distribution</CardTitle>
+                            <CardDescription className="text-xs">Popular competitive coding platforms selected</CardDescription>
+                        </CardHeader>
+                        <CardContent className="h-64">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={codingPlatformChartData}
+                                        cx="50%"
+                                        cy="50%"
+                                        outerRadius={80}
+                                        dataKey="value"
+                                        label
+                                    >
+                                        {codingPlatformChartData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={COLORS[(index + 2) % COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip />
+                                    <Legend />
+                                </PieChart>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
+
+                    {/* CHART 4: Most Popular Skills */}
+                    <Card className="border-gray-200 shadow-sm">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-base font-bold text-gray-900">Most Popular Technical Skills</CardTitle>
+                            <CardDescription className="text-xs">Top skills submitted by students</CardDescription>
+                        </CardHeader>
+                        <CardContent className="h-64">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={skillsChartData} layout="vertical">
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis type="number" />
+                                    <YAxis dataKey="skill" type="category" tick={{ fontSize: 11 }} />
+                                    <Tooltip />
+                                    <Bar dataKey="count" fill="#10b981" radius={[0, 4, 4, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
+
+                </div>
+            )}
+
             {/* TAB 2 & CORE: STUDENT MANAGEMENT TABLE & MULTI-FILTERS */}
             {(activeTab === "overview" || activeTab === "students") && (
                 <Card className="border-gray-200 shadow-sm overflow-hidden">
@@ -821,109 +924,6 @@ export default function StudentAnalyticsDashboard() {
                         )}
                     </CardContent>
                 </Card>
-            )}
-
-            {/* TAB 3: INTERACTIVE CHARTS & ANALYTICS */}
-            {(activeTab === "overview" || activeTab === "analytics") && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-                    {/* CHART 1: Department Distribution */}
-                    <Card className="border-gray-200 shadow-sm">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-base font-bold text-gray-900">Department-wise Students</CardTitle>
-                            <CardDescription className="text-xs">Breakdown of student registrations per department</CardDescription>
-                        </CardHeader>
-                        <CardContent className="h-64">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={deptChartData}>
-                                    <CartesianGrid strokeDasharray="3 3" />
-                                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                                    <YAxis />
-                                    <Tooltip />
-                                    <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </CardContent>
-                    </Card>
-
-                    {/* CHART 2: Request Status */}
-                    <Card className="border-gray-200 shadow-sm">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-base font-bold text-gray-900">Request Status Distribution</CardTitle>
-                            <CardDescription className="text-xs">Current processing state of submitted requests</CardDescription>
-                        </CardHeader>
-                        <CardContent className="h-64">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={statusChartData}
-                                        cx="50%"
-                                        cy="50%"
-                                        innerRadius={50}
-                                        outerRadius={80}
-                                        paddingAngle={5}
-                                        dataKey="value"
-                                        label
-                                    >
-                                        {statusChartData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip />
-                                    <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </CardContent>
-                    </Card>
-
-                    {/* CHART 3: Coding Platform Distribution */}
-                    <Card className="border-gray-200 shadow-sm">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-base font-bold text-gray-900">Coding Platform Distribution</CardTitle>
-                            <CardDescription className="text-xs">Popular competitive coding platforms selected</CardDescription>
-                        </CardHeader>
-                        <CardContent className="h-64">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={codingPlatformChartData}
-                                        cx="50%"
-                                        cy="50%"
-                                        outerRadius={80}
-                                        dataKey="value"
-                                        label
-                                    >
-                                        {codingPlatformChartData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={COLORS[(index + 2) % COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip />
-                                    <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </CardContent>
-                    </Card>
-
-                    {/* CHART 4: Most Popular Skills */}
-                    <Card className="border-gray-200 shadow-sm">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-base font-bold text-gray-900">Most Popular Technical Skills</CardTitle>
-                            <CardDescription className="text-xs">Top skills submitted by students</CardDescription>
-                        </CardHeader>
-                        <CardContent className="h-64">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={skillsChartData} layout="vertical">
-                                    <CartesianGrid strokeDasharray="3 3" />
-                                    <XAxis type="number" />
-                                    <YAxis dataKey="skill" type="category" tick={{ fontSize: 11 }} />
-                                    <Tooltip />
-                                    <Bar dataKey="count" fill="#10b981" radius={[0, 4, 4, 0]} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </CardContent>
-                    </Card>
-
-                </div>
             )}
 
             {/* STUDENT PROFILE DETAILED MODAL ("VIEW STUDENT") */}

@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Eye, X, MessageSquare, Search, FileText, ExternalLink } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+import { StudentFullFormDetails, BlockRequestDetails } from "@/components/StudentFullFormDetails"
+
 interface Comment {
     id: string
     text: string
@@ -13,20 +15,7 @@ interface Comment {
     timestamp: string
 }
 
-interface BlockRequest {
-    id: string
-    name: string
-    usn: string
-    email: string
-    phone: string
-    reason: string
-    status: string
-    file_url?: string
-    file_id?: string
-    revoke_date?: string
-    super_admin_decision?: string
-    created_at: string
-}
+type BlockRequest = BlockRequestDetails
 
 export default function SuperAdminComplaintsPage() {
     const [requests, setRequests] = useState<BlockRequest[]>([])
@@ -50,7 +39,7 @@ export default function SuperAdminComplaintsPage() {
             const allData = await allRes.json()
             if (allData.success) {
                 // Filter to show only Forwarded, Resolved, and Rejected (handled by super admin)
-                const superAdminRequests = allData.data.filter((req: BlockRequest) => 
+                const superAdminRequests = allData.data.filter((req: BlockRequest) =>
                     ['Forwarded', 'Resolved', 'Rejected'].includes(req.status)
                 )
                 setRequests(superAdminRequests)
@@ -153,61 +142,16 @@ export default function SuperAdminComplaintsPage() {
                         </div>
 
                         <div className="p-6 space-y-6 overflow-y-auto">
-                            <div className="grid grid-cols-2 gap-6">
-                                <div className="space-y-1">
-                                    <label className="text-xs font-medium text-gray-500">Student Name</label>
-                                    <p className="text-gray-900 font-medium">{selectedRequest.name}</p>
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="text-xs font-medium text-gray-500">Status</label>
-                                    <div>
-                                        <span className={cn("px-2.5 py-1 rounded-full text-xs font-medium border", getStatusStyles(selectedRequest.status))}>
-                                            {selectedRequest.status}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="text-xs font-medium text-gray-500">Email Address</label>
-                                    <p className="text-gray-600 text-sm">{selectedRequest.email}</p>
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="text-xs font-medium text-gray-500">Submission Date</label>
-                                    <p className="text-gray-600 text-sm">{new Date(selectedRequest.created_at).toLocaleDateString()}</p>
-                                </div>
+                            {/* Status Badge & Overview Header */}
+                            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Submission Status</span>
+                                <span className={cn("px-3 py-1 rounded-full text-xs font-semibold border", getStatusStyles(selectedRequest.status))}>
+                                    {selectedRequest.status}
+                                </span>
                             </div>
 
-                            <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                                <label className="text-xs font-medium text-gray-500 mb-2 block">Reason for Request</label>
-                                <p className="text-gray-700 text-sm leading-relaxed">{selectedRequest.reason}</p>
-                            </div>
-
-                            {/* Supporting Document Section */}
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-gray-500">Supporting Document</label>
-                                {selectedRequest.file_id ? (
-                                    <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                        <div className="flex items-center gap-3">
-                                            <div className="h-10 w-10 bg-white rounded-lg flex items-center justify-center text-blue-600 border border-blue-200">
-                                                <FileText className="h-5 w-5" />
-                                            </div>
-                                            <div>
-                                                <p className="text-sm font-medium text-gray-900">Document Attached</p>
-                                            </div>
-                                        </div>
-                                        <Button
-                                            onClick={() => window.open(`/api/files/${selectedRequest.file_id}`, '_blank')}
-                                            variant="outline"
-                                            className="h-9 border-blue-200 text-blue-600 hover:bg-white"
-                                        >
-                                            <ExternalLink className="h-4 w-4 mr-2" /> View
-                                        </Button>
-                                    </div>
-                                ) : (
-                                    <div className="p-4 bg-gray-50 rounded-lg border border-dashed border-gray-300 flex items-center justify-center">
-                                        <p className="text-sm text-gray-500">No document provided</p>
-                                    </div>
-                                )}
-                            </div>
+                            {/* Full Student Form Details Component */}
+                            <StudentFullFormDetails request={selectedRequest} />
 
                             <div className="space-y-3 pt-4 border-t border-gray-200">
                                 <div className="flex items-center justify-between">

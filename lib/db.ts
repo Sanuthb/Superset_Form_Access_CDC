@@ -18,6 +18,13 @@ async function initializeTables() {
       reason TEXT NOT NULL,
       file_url TEXT,
       file_id TEXT,
+      github_url TEXT,
+      github_screenshot_id TEXT,
+      coding_platform TEXT,
+      coding_profile_url TEXT,
+      coding_screenshot_id TEXT,
+      skills TEXT,
+      resume_id TEXT,
       status TEXT DEFAULT 'Submitted',
       revoke_date TEXT,
       super_admin_decision TEXT,
@@ -25,6 +32,25 @@ async function initializeTables() {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `)
+
+  // Migration logic for existing databases
+  const newColumns = [
+    'github_url TEXT',
+    'github_screenshot_id TEXT',
+    'coding_platform TEXT',
+    'coding_profile_url TEXT',
+    'coding_screenshot_id TEXT',
+    'skills TEXT',
+    'resume_id TEXT'
+  ]
+
+  for (const colDef of newColumns) {
+    try {
+      await db.execute(`ALTER TABLE block_requests ADD COLUMN ${colDef};`)
+    } catch {
+      // Column already exists
+    }
+  }
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS comments (
