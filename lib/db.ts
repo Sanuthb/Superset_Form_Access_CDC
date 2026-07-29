@@ -25,6 +25,8 @@ async function initializeTables() {
       coding_screenshot_id TEXT,
       skills TEXT,
       resume_id TEXT,
+      coding_plan TEXT,
+      placement_commitment TEXT,
       status TEXT DEFAULT 'Submitted',
       revoke_date TEXT,
       super_admin_decision TEXT,
@@ -41,7 +43,9 @@ async function initializeTables() {
     'coding_profile_url TEXT',
     'coding_screenshot_id TEXT',
     'skills TEXT',
-    'resume_id TEXT'
+    'resume_id TEXT',
+    'coding_plan TEXT',
+    'placement_commitment TEXT'
   ]
 
   for (const colDef of newColumns) {

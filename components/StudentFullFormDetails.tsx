@@ -35,6 +35,8 @@ export interface BlockRequestDetails {
     coding_screenshot_id?: string
     skills?: string | { name: string; rating: number }[]
     resume_id?: string
+    coding_plan?: string
+    placement_commitment?: string
     revoke_date?: string
     super_admin_decision?: string
     created_at: string
@@ -193,7 +195,35 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                 )}
             </div>
 
-            {/* 4. TECHNICAL SKILLS */}
+            {/* 4. CODING PREPARATION PLAN */}
+            <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
+                <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
+                    <div className="p-1.5 bg-indigo-600 text-white rounded-lg">
+                        <Code2 className="h-4 w-4" />
+                    </div>
+                    <span className="text-sm font-semibold text-gray-900">3-Month Coding Preparation Plan</span>
+                </div>
+                <div className="bg-indigo-50/40 p-3.5 rounded-lg border border-indigo-100 text-xs text-gray-800 space-y-1">
+                    <span className="font-semibold text-indigo-900 block mb-1">Day-wise, Week-wise, & Month-wise Plan:</span>
+                    <p className="whitespace-pre-line leading-relaxed">{request.coding_plan || "No coding preparation plan submitted."}</p>
+                </div>
+            </div>
+
+            {/* 5. PLACEMENT COMMITMENT */}
+            <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
+                <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
+                    <div className="p-1.5 bg-purple-600 text-white rounded-lg">
+                        <Shield className="h-4 w-4" />
+                    </div>
+                    <span className="text-sm font-semibold text-gray-900">Placement Commitment (150–200 Words)</span>
+                </div>
+                <div className="bg-purple-50/40 p-3.5 rounded-lg border border-purple-100 text-xs text-gray-800 space-y-1">
+                    <span className="font-semibold text-purple-900 block mb-1">Strategy & Daily Schedule Commitment:</span>
+                    <p className="whitespace-pre-line leading-relaxed">{request.placement_commitment || "No placement commitment statement submitted."}</p>
+                </div>
+            </div>
+
+            {/* 6. TECHNICAL SKILLS */}
             <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
                 <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
                     <div className="p-1.5 bg-amber-500 text-white rounded-lg">
@@ -215,8 +245,8 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                                         <Star
                                             key={star}
                                             className={`h-3.5 w-3.5 ${star <= skill.rating
-                                                    ? "text-amber-500 fill-amber-500"
-                                                    : "text-gray-300"
+                                                ? "text-amber-500 fill-amber-500"
+                                                : "text-gray-300"
                                                 }`}
                                         />
                                     ))}

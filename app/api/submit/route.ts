@@ -18,13 +18,15 @@ export async function POST(request: NextRequest) {
             codingProfileUrl,
             codingScreenshotId,
             skills,
-            resumeId
+            resumeId,
+            codingPlan,
+            placementCommitment
         } = body
 
         // Validate required fields
-        if (!name || !usn || !email || !phone || !reason) {
+        if (!name || !usn || !email || !phone || !reason || !codingPlan || !placementCommitment) {
             return NextResponse.json(
-                { error: 'All primary fields are required' },
+                { error: 'All mandatory fields including Coding Preparation Plan and Placement Commitment are required' },
                 { status: 400 }
             )
         }
@@ -37,8 +39,9 @@ export async function POST(request: NextRequest) {
         await db.execute({
             sql: `INSERT INTO block_requests (
                 id, name, usn, email, phone, reason, status, file_id,
-                github_url, github_screenshot_id, coding_platform, coding_profile_url, coding_screenshot_id, skills, resume_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                github_url, github_screenshot_id, coding_platform, coding_profile_url, coding_screenshot_id, skills, resume_id,
+                coding_plan, placement_commitment
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             args: [
                 id,
                 name,
@@ -54,7 +57,9 @@ export async function POST(request: NextRequest) {
                 codingProfileUrl || null,
                 codingScreenshotId || null,
                 skillsJson,
-                resumeId || null
+                resumeId || null,
+                codingPlan,
+                placementCommitment
             ]
         })
 

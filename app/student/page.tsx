@@ -79,6 +79,10 @@ export default function StudentDashboard() {
         { id: "1", name: "", rating: 0 }
     ])
 
+    // Mandatory Preparation & Commitment Fields
+    const [codingPlan, setCodingPlan] = useState("")
+    const [placementCommitment, setPlacementCommitment] = useState("")
+
     const [resumeFile, setResumeFile] = useState<File | null>(null)
     const [isDeclared, setIsDeclared] = useState(false)
 
@@ -227,6 +231,10 @@ export default function StudentDashboard() {
                 stepErrors.codingProfileUrl = "Coding Profile URL is required."
             }
 
+            if (!codingPlan.trim()) {
+                stepErrors.codingPlan = "Coding Preparation Plan (day-wise, week-wise, and month-wise) is mandatory."
+            }
+
             const codeErr = validateFile(codingScreenshot, [".png", ".jpg", ".jpeg", ".pdf", "image/png", "image/jpeg", "application/pdf"], 10, false)
             if (codeErr) stepErrors.codingScreenshot = codeErr
         }
@@ -246,6 +254,10 @@ export default function StudentDashboard() {
         if (step === 5) {
             const resumeErr = validateFile(resumeFile, [".pdf", ".doc", ".docx", "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"], 10, true)
             if (resumeErr) stepErrors.resumeFile = resumeErr
+
+            if (!placementCommitment.trim()) {
+                stepErrors.placementCommitment = "Placement Commitment statement (150–200 words) is mandatory."
+            }
 
             if (!isDeclared) {
                 stepErrors.declaration = "You must confirm that all provided information is accurate."
@@ -338,6 +350,8 @@ export default function StudentDashboard() {
                 codingScreenshotId: cpScreenshotId,
                 skills: formattedSkills,
                 resumeId: resId,
+                codingPlan: codingPlan.trim(),
+                placementCommitment: placementCommitment.trim(),
                 isDeclared
             }
 
@@ -359,6 +373,8 @@ export default function StudentDashboard() {
                 setCodingScreenshot(null)
                 setSkills([{ id: "1", name: "", rating: 0 }])
                 setResumeFile(null)
+                setCodingPlan("")
+                setPlacementCommitment("")
                 setIsDeclared(false)
                 setCurrentStep(1)
                 setErrors({})
@@ -773,6 +789,29 @@ export default function StudentDashboard() {
                                     </div>
                                     {errors.codingScreenshot && <p className="text-xs text-red-500 mt-1">{errors.codingScreenshot}</p>}
                                 </div>
+
+                                {/* MANDATORY FIELD 5: CODING PREPARATION PLAN */}
+                                <div className="space-y-2 pt-2 border-t border-gray-100">
+                                    <Label htmlFor="codingPlan" className="flex items-center gap-1 text-sm font-bold text-gray-900">
+                                        Coding Preparation Plan <span className="text-red-500">*</span>
+                                    </Label>
+                                    <p className="text-xs text-gray-600 leading-relaxed bg-blue-50/60 p-3 rounded-lg border border-blue-100">
+                                        Prepare a <strong>day-wise, week-wise, and month-wise plan</strong> for the coding problems you intend to complete over the next <strong>three months</strong>, clearly mentioning your target and platform.
+                                    </p>
+                                    <Textarea
+                                        id="codingPlan"
+                                        name="codingPlan"
+                                        required
+                                        value={codingPlan}
+                                        onChange={(e) => {
+                                            setCodingPlan(e.target.value)
+                                            if (errors.codingPlan) setErrors(prev => ({ ...prev, codingPlan: "" }))
+                                        }}
+                                        placeholder="e.g. Month 1 (Target: 40 Problems on LeetCode) - Week 1: 10 Array/String problems... Week 2: 10 Linked List problems..."
+                                        className="h-32 text-sm"
+                                    />
+                                    {errors.codingPlan && <p className="text-xs text-red-500 font-medium mt-1">{errors.codingPlan}</p>}
+                                </div>
                             </CardContent>
                         </Card>
                     )}
@@ -916,6 +955,49 @@ export default function StudentDashboard() {
                                             )}
                                         </div>
                                         {errors.resumeFile && <p className="text-xs text-red-500 mt-1">{errors.resumeFile}</p>}
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* MANDATORY FIELD 6: PLACEMENT COMMITMENT CARD */}
+                            <Card className="shadow-sm hover:shadow-md transition-shadow duration-300">
+                                <CardHeader className="bg-gradient-to-r from-white to-gray-50/50 flex flex-row items-center gap-3 space-y-0">
+                                    <div className="p-2 bg-purple-50 rounded-lg text-purple-600">
+                                        <ShieldCheck className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <CardTitle className="text-xl">Placement Commitment Statement <span className="text-red-500">*</span></CardTitle>
+                                        <CardDescription>Required commitment statement for institutional placement tracking.</CardDescription>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="pt-6 space-y-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="placementCommitment" className="text-sm font-bold text-gray-900">
+                                            Placement Commitment (150–200 words) <span className="text-red-500">*</span>
+                                        </Label>
+                                        <p className="text-xs text-gray-600 leading-relaxed bg-purple-50/60 p-3 rounded-lg border border-purple-100">
+                                            Write a brief commitment (<strong>150–200 words</strong>) outlining your preparation strategy, daily schedule, and dedication towards securing a placement opportunity.
+                                        </p>
+                                        <Textarea
+                                            id="placementCommitment"
+                                            name="placementCommitment"
+                                            required
+                                            value={placementCommitment}
+                                            onChange={(e) => {
+                                                setPlacementCommitment(e.target.value)
+                                                if (errors.placementCommitment) setErrors(prev => ({ ...prev, placementCommitment: "" }))
+                                            }}
+                                            placeholder="Write your commitment here outlining your preparation strategy, daily routine, practice schedules, mock interviews, and personal dedication towards securing placement..."
+                                            className="h-36 text-sm"
+                                        />
+                                        <div className="flex justify-between items-center text-xs text-gray-500">
+                                            <span>
+                                                Word Count: <strong className={placementCommitment.trim().split(/\s+/).filter(Boolean).length >= 150 ? "text-emerald-600 font-bold" : "text-amber-600 font-semibold"}>
+                                                    {placementCommitment.trim() ? placementCommitment.trim().split(/\s+/).filter(Boolean).length : 0} words
+                                                </strong> (Recommended: 150-200 words)
+                                            </span>
+                                        </div>
+                                        {errors.placementCommitment && <p className="text-xs text-red-500 font-medium mt-1">{errors.placementCommitment}</p>}
                                     </div>
                                 </CardContent>
                             </Card>
