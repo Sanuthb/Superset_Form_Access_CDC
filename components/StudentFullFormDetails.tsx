@@ -22,7 +22,8 @@ import {
     PauseCircle,
     AlertCircle,
     ChevronDown,
-    ChevronUp
+    ChevronUp,
+    Building2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getStudentCategory, getCleanReason, StudentCategory } from "@/lib/category"
@@ -61,11 +62,32 @@ interface StudentFullFormDetailsProps {
     allRequests?: BlockRequestDetails[]
 }
 
+// ── Parse structured fields embedded in reason for simplified requests ──
+function parseSimplifiedReason(reason: string) {
+    const lines = reason.split(/\r?\n/)
+    const get = (key: string) => {
+        const line = lines.find(l => l.trim().toLowerCase().startsWith(key.toLowerCase() + ":"))
+        return line ? line.substring(line.indexOf(":") + 1).trim() : ""
+    }
+    return {
+        requestType: get("Request"),
+        companyName: get("Company Name"),
+        driveDate: get("Drive Date"),
+        reason: get("Reason"),
+    }
+}
+
 export function StudentFullFormDetails({ request, allRequests = [] }: StudentFullFormDetailsProps) {
     const category = request.student_category || getStudentCategory(request)
     const cleanReason = getCleanReason(request.reason)
     const isIT = category === "IT"
     const [showHistory, setShowHistory] = useState(true)
+
+    // Detect simplified request types
+    const isSimplifiedRequest = cleanReason.startsWith("Request: Unable to Attend Placement Drive") ||
+        cleanReason.startsWith("Request: Other Placement-Related Request")
+    const isUnableToAttend = cleanReason.startsWith("Request: Unable to Attend Placement Drive")
+    const parsedSimplified = isSimplifiedRequest ? parseSimplifiedReason(cleanReason) : null
 
     // Filter all requests for this specific USN
     const studentHistory = (allRequests || [])
@@ -204,12 +226,55 @@ export function StudentFullFormDetails({ request, allRequests = [] }: StudentFul
             </div>
 
             {/* REASON FOR REQUEST */}
-            <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                <span className="text-xs font-semibold text-gray-600 block mb-1.5 uppercase tracking-wider">
-                    Current Request Type & Details
-                </span>
-                <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line font-medium">{cleanReason || "No reason provided."}</p>
-            </div>
+            {isSimplifiedRequest && parsedSimplified ? (
+                <div className="p-4 bg-red-50/40 rounded-xl border border-red-100 space-y-4">
+                    <div className="flex items-center justify-between border-b border-red-100 pb-2">
+                        <span className="text-xs font-semibold text-red-800 uppercase tracking-wider">
+                            {isUnableToAttend ? "Unable to Attend Placement Drive" : "Other Placement-Related Request"}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold border bg-red-100 text-red-800 border-red-200">
+                            Simplified Request
+                        </span>
+                    </div>
+
+                    {isUnableToAttend && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="flex items-start gap-2">
+                                <Building2 className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0" />
+                                <div>
+                                    <span className="text-xs text-gray-500 font-medium block">Company Name</span>
+                                    <p className="text-sm font-bold text-gray-900 mt-0.5">{parsedSimplified.companyName || "—"}</p>
+                                </div>
+                            </div>
+                            <div className="flex items-start gap-2">
+                                <Calendar className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0" />
+                                <div>
+                                    <span className="text-xs text-gray-500 font-medium block">Drive Date</span>
+                                    <p className="text-sm font-bold text-gray-900 mt-0.5">
+                                        {parsedSimplified.driveDate
+                                            ? new Date(parsedSimplified.driveDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+                                            : "—"}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div>
+                        <span className="text-xs text-gray-500 font-semibold block mb-1 uppercase tracking-wider">Reason for Request</span>
+                        <p className="text-sm text-gray-800 leading-relaxed bg-white rounded-lg border border-gray-200 p-3 font-medium">
+                            {parsedSimplified.reason || cleanReason || "No reason provided."}
+                        </p>
+                    </div>
+                </div>
+            ) : (
+                <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                    <span className="text-xs font-semibold text-gray-600 block mb-1.5 uppercase tracking-wider">
+                        Current Request Type & Details
+                    </span>
+                    <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line font-medium">{cleanReason || "No reason provided."}</p>
+                </div>
+            )}
 
             {/* ── CHRONOLOGICAL STUDENT REQUEST HISTORY LIST ── */}
             {studentHistory.length > 0 && (

@@ -25,7 +25,15 @@ export function getStudentCategory(req?: {
     if (req.coding_platform === "Non-IT") return "Non-IT"
     if (req.coding_platform === "Core") return "Core"
 
-    // 3. Fallback check for "Not Applicable" in URLs
+    // 3. Simplified placement requests (Unable to Attend / Other) send "Not Applicable"
+    //    as a backend fallback — skip the Non-IT URL heuristic for these.
+    const cleanedReason = req.reason ? req.reason.replace(/^\[Category:[^\]]+\]\r?\n?/i, "") : ""
+    const isSimplifiedRequest =
+        cleanedReason.startsWith("Request: Unable to Attend Placement Drive") ||
+        cleanedReason.startsWith("Request: Other Placement-Related Request")
+    if (isSimplifiedRequest) return "IT"
+
+    // 4. Fallback check for "Not Applicable" in URLs (Non-IT students who skipped tech profile)
     if (req.github_url === "Not Applicable" || req.coding_profile_url === "Not Applicable") {
         return "Non-IT"
     }

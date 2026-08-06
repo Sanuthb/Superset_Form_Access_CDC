@@ -27,7 +27,8 @@ function getRequestTypeLabel(reason: string): string {
     const clean = getCleanReason(reason).toLowerCase()
     if (clean.includes("unblock")) return "Superset Unblock"
     if (clean.includes("register")) return "Enrollment / Registration"
-    if (clean.includes("attend")) return "Unable to Attend"
+    if (clean.includes("unable to attend") || clean.includes("attend placement drive")) return "Unable to Attend"
+    if (clean.includes("other placement")) return "Other"
     return "Other"
 }
 
