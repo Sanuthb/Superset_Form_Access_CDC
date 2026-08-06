@@ -15,6 +15,7 @@ import {
 import Image from "next/image"
 import { StudentCategory } from "@/lib/category"
 import { CATEGORY_SKILLS_DATA } from "@/lib/skillsData"
+import { cn } from "@/lib/utils"
 
 interface SkillItem {
     id: string
@@ -53,12 +54,26 @@ const getSteps = (category: StudentCategory) => [
     { id: 5, name: "Review", icon: CheckCircle2, label: "Review & Submit" }
 ]
 
+const getReasonPlaceholder = (optionId: string) => {
+    switch (optionId) {
+        case "Superset Account Unblock":
+            return "Explain why your Superset account was blocked, when it happened, and any relevant details."
+        case "Unable to Register for Placement Drive":
+            return "Explain why you were unable to enroll/register for the placement drive. Include the company name and any error message if applicable."
+        case "Unable to Attend Placement Drive":
+            return "Explain why you could not attend the placement drive. Mention the company name, drive date, and the reason for your absence."
+        case "Other Placement-Related Request":
+            return "Describe your placement-related request in detail."
+        default:
+            return "Please select a request type above and explain your request in detail..."
+    }
+}
+
 export default function StudentDashboard() {
     const [currentStep, setCurrentStep] = useState(1)
 
     // Step 1: Reason
     const [selectedReasonOption, setSelectedReasonOption] = useState("")
-    const [customReason, setCustomReason] = useState("")
     const [reasonDetails, setReasonDetails] = useState("")
     const [file, setFile] = useState<File | null>(null)
 
@@ -170,11 +185,19 @@ export default function StudentDashboard() {
 
         if (step === 1) {
             if (!selectedReasonOption) {
-                e.reasonOption = "Please select a placement request."
-            } else if ((selectedReasonOption === "Other Placement-Related Request" || selectedReasonOption === "Other") && !customReason.trim()) {
-                e.customReason = "Please explain the details of your request."
+                e.reasonOption = "Please select a placement request type."
             }
-            const fe = validateFile(file, [".pdf", ".jpg", ".png"], 10, false)
+
+            const trimmedReason = reasonDetails.trim()
+            if (!trimmedReason) {
+                e.reasonDetails = "Reason for request is mandatory."
+            } else if (trimmedReason.length < 20) {
+                e.reasonDetails = `Reason must be at least 20 characters (currently ${trimmedReason.length} characters).`
+            } else if (reasonDetails.length > 1000) {
+                e.reasonDetails = "Reason cannot exceed 1000 characters."
+            }
+
+            const fe = validateFile(file, [".pdf", ".jpg", ".jpeg", ".png"], 10, false)
             if (fe) e.file = fe
         }
 
@@ -249,7 +272,6 @@ export default function StudentDashboard() {
 
     const resetForm = () => {
         setSelectedReasonOption("")
-        setCustomReason("")
         setReasonDetails("")
         setFormData({ name: "", usn: "", email: "", phone: "", department: "Computer Science & Engineering", semester: "6th Semester" })
         setFile(null); setGithubUrl(""); setGithubScreenshot(null)
@@ -275,12 +297,10 @@ export default function StudentDashboard() {
 
             const formattedSkills = skills.filter(s => s.name.trim()).map(s => ({ name: s.name.trim(), category: s.category, rating: s.rating }))
 
-            const isOtherReason = selectedReasonOption === "Other Placement-Related Request" || selectedReasonOption === "Other"
-            const finalReasonText = isOtherReason ? customReason.trim() : selectedReasonOption
             const formattedReasonPayload = `[Category: ${studentCategory}]
-Reason: ${finalReasonText}
-Department: ${formData.department} (${formData.semester})
-${reasonDetails.trim() ? `Additional Notes: ${reasonDetails.trim()}` : ""}`.trim()
+Request: ${selectedReasonOption}
+Reason: ${reasonDetails.trim()}
+Department: ${formData.department} (${formData.semester})`.trim()
 
             const payload = {
                 name: formData.name.trim(),
@@ -438,33 +458,53 @@ ${reasonDetails.trim() ? `Additional Notes: ${reasonDetails.trim()}` : ""}`.trim
                                 </div>
                                 {errors.reasonOption && <p className="text-xs text-red-500 font-medium">{errors.reasonOption}</p>}
 
-                                {(selectedReasonOption === "Other Placement-Related Request" || selectedReasonOption === "Other") && (
-                                    <div className="space-y-2 p-4 bg-gray-50 rounded-xl border border-gray-200 animate-in fade-in">
-                                        <Label htmlFor="customReason" className="text-sm font-bold text-gray-900">Please explain the issue <span className="text-red-500">*</span></Label>
-                                        <Textarea
-                                            id="customReason"
-                                            value={customReason}
-                                            onChange={e => { setCustomReason(e.target.value); if (errors.customReason) setErrors(p => ({ ...p, customReason: "" })) }}
-                                            placeholder="Provide details about your placement or Superset request..."
-                                            className="h-24 text-sm"
-                                        />
-                                        {errors.customReason && <p className="text-xs text-red-500 font-medium">{errors.customReason}</p>}
+                                {/* Mandatory Reason for Request Textarea */}
+                                <div className="space-y-2 pt-2 border-t border-gray-100">
+                                    <div className="flex flex-col space-y-1">
+                                        <Label htmlFor="reasonDetails" className="text-sm font-bold text-gray-900">
+                                            Reason for Request <span className="text-red-500">*</span>
+                                        </Label>
+                                        <p className="text-xs text-gray-500 leading-relaxed">
+                                            Please explain your request in detail so that the Placement Office can review and process it efficiently.
+                                        </p>
                                     </div>
-                                )}
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="reasonDetails" className="text-sm font-semibold text-gray-800">Additional Notes / Particular Details <span className="text-gray-400 font-normal text-xs">(Optional)</span></Label>
-                                    <Textarea id="reasonDetails" value={reasonDetails} onChange={e => setReasonDetails(e.target.value)} placeholder="Provide any extra details or company context for the admin team..." className="h-20 text-sm" />
+                                    <Textarea
+                                        id="reasonDetails"
+                                        value={reasonDetails}
+                                        maxLength={1000}
+                                        onChange={e => {
+                                            setReasonDetails(e.target.value)
+                                            if (errors.reasonDetails) setErrors(p => ({ ...p, reasonDetails: "" }))
+                                        }}
+                                        placeholder={getReasonPlaceholder(selectedReasonOption)}
+                                        className={`min-h-[130px] text-sm p-3.5 transition-all ${errors.reasonDetails ? "border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-blue-500"}`}
+                                    />
+                                    <div className="flex items-center justify-between text-xs pt-1">
+                                        <span className="text-gray-500">Minimum 20 characters required.</span>
+                                        <span className={cn("font-medium", reasonDetails.length > 1000 ? "text-red-500 font-bold" : reasonDetails.trim().length > 0 && reasonDetails.trim().length < 20 ? "text-amber-600" : "text-gray-400")}>
+                                            {reasonDetails.length} / 1000 characters
+                                        </span>
+                                    </div>
+                                    {errors.reasonDetails && <p className="text-xs text-red-500 font-medium mt-1">{errors.reasonDetails}</p>}
                                 </div>
 
+                                {/* Supporting Document */}
                                 <div className="space-y-2 pt-2 border-t border-gray-100">
-                                    <Label className="text-sm font-semibold text-gray-800">Supporting Document <span className="text-gray-400 text-xs font-normal">(Optional)</span></Label>
+                                    <Label className="text-sm font-semibold text-gray-800">
+                                        Supporting Document <span className="text-gray-400 text-xs font-normal">(Optional)</span>
+                                    </Label>
                                     <div className="border border-dashed border-gray-300 rounded-xl p-5 bg-gray-50/50 text-center hover:border-blue-400 hover:bg-blue-50/20 transition-all cursor-pointer">
-                                        <input type="file" ref={fileInputRef} onChange={e => { if (e.target.files?.[0]) setFile(e.target.files[0]) }} className="hidden" accept=".pdf,.jpg,.png" />
+                                        <input
+                                            type="file"
+                                            ref={fileInputRef}
+                                            onChange={e => { if (e.target.files?.[0]) setFile(e.target.files[0]) }}
+                                            className="hidden"
+                                            accept=".pdf,.png,.jpg,.jpeg"
+                                        />
                                         {!file ? (
                                             <div className="space-y-1" onClick={() => fileInputRef.current?.click()}>
                                                 <Upload className="h-6 w-6 text-blue-600 mx-auto mb-1" />
-                                                <p className="text-xs text-gray-600"><span className="font-medium text-blue-600">Click to upload document</span> (PDF, PNG, JPG max 10MB)</p>
+                                                <p className="text-xs text-gray-600"><span className="font-medium text-blue-600">Click to upload document</span> (PDF, PNG, JPG, JPEG max 10MB)</p>
                                             </div>
                                         ) : (
                                             <div className="flex items-center justify-between bg-white p-3 rounded-lg border border-gray-200">
@@ -809,9 +849,9 @@ ${reasonDetails.trim() ? `Additional Notes: ${reasonDetails.trim()}` : ""}`.trim
                                     {/* Detailed Review Table */}
                                     <div className="space-y-4">
                                         <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-2">
-                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">Reason for Request</span>
-                                            <p className="text-sm font-semibold text-gray-900">{selectedReasonOption === "Other" ? customReason : selectedReasonOption}</p>
-                                            {reasonDetails && <p className="text-xs text-gray-600 bg-white p-2 rounded border border-gray-200 mt-1">{reasonDetails}</p>}
+                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">Request Type & Reason</span>
+                                            <p className="text-sm font-semibold text-gray-900">{selectedReasonOption}</p>
+                                            {reasonDetails && <p className="text-xs text-gray-700 bg-white p-3 rounded-lg border border-gray-200 mt-1 whitespace-pre-wrap">{reasonDetails}</p>}
                                         </div>
 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-blue-50/30 rounded-xl border border-blue-100 text-xs">

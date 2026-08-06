@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import {
     Search, Eye, X, CheckCircle2, AlertCircle, Clock, MessageSquare,
     Filter, Laptop, Briefcase, Wrench, Award, Star, PauseCircle,
-    Users, XCircle, RefreshCw, ChevronDown, ChevronUp, Phone, Mail, BookOpen
+    Users, XCircle, RefreshCw, ChevronDown, ChevronUp, Phone, Mail, BookOpen,
+    Layers, UserCheck, Repeat, AlertTriangle, Hash, History as HistoryIcon
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ToastContainer, Toast } from "@/components/ui/toast"
@@ -22,7 +23,6 @@ interface Comment {
 
 type BlockRequest = BlockRequestDetails
 
-// Request type label helper
 function getRequestTypeLabel(reason: string): string {
     const clean = getCleanReason(reason).toLowerCase()
     if (clean.includes("unblock")) return "Superset Unblock"
@@ -38,6 +38,7 @@ export default function AdminDashboard() {
     const [categoryFilter, setCategoryFilter] = useState<string>("ALL")
     const [statusFilter, setStatusFilter] = useState<string>("ALL")
     const [requestTypeFilter, setRequestTypeFilter] = useState<string>("ALL")
+    const [requestCountFilter, setRequestCountFilter] = useState<string>("ALL") // ALL, 1, 2-5, >5
     const [skillSearchTerm, setSkillSearchTerm] = useState("")
     const [minRatingFilter, setMinRatingFilter] = useState<number>(0)
     const [showFilters, setShowFilters] = useState(false)
@@ -154,7 +155,31 @@ export default function AdminDashboard() {
         return "bg-gray-50 text-gray-700 border-gray-200"
     }
 
-    // ── Analytics ──────────────────────────────────────────────────────────────
+    // ── USN GROUPED REQUEST COUNTS ──────────────────────────────────────────────
+    const requestsByUsn = useMemo(() => {
+        const map: Record<string, BlockRequest[]> = {}
+        requests.forEach(r => {
+            const usnKey = (r.usn || "").trim().toUpperCase()
+            if (!usnKey) return
+            if (!map[usnKey]) map[usnKey] = []
+            map[usnKey].push(r)
+        })
+        return map
+    }, [requests])
+
+    const uniqueStudentsCount = Object.keys(requestsByUsn).length
+    const totalRequestsCount = requests.length
+    const avgRequestsPerStudent = uniqueStudentsCount > 0 ? (totalRequestsCount / uniqueStudentsCount).toFixed(1) : "0"
+
+    const studentsWithMultipleRequests = useMemo(() => {
+        return Object.values(requestsByUsn).filter(list => list.length > 1).length
+    }, [requestsByUsn])
+
+    const studentsWithMoreThan5Requests = useMemo(() => {
+        return Object.values(requestsByUsn).filter(list => list.length > 5).length
+    }, [requestsByUsn])
+
+    // Category Counts
     const itCount = requests.filter(r => getStudentCategory(r) === 'IT').length
     const nonItCount = requests.filter(r => getStudentCategory(r) === 'Non-IT').length
     const coreCount = requests.filter(r => getStudentCategory(r) === 'Core').length
@@ -164,17 +189,20 @@ export default function AdminDashboard() {
     const resolvedCount = requests.filter(r => r.status === 'Resolved' || r.status === 'Approved').length
     const rejectedCount = requests.filter(r => r.status === 'Rejected').length
 
-    const unblockCount = requests.filter(r => getRequestTypeLabel(r.reason) === "Superset Unblock").length
-    const registerCount = requests.filter(r => getRequestTypeLabel(r.reason) === "Enrollment / Registration").length
-    const attendCount = requests.filter(r => getRequestTypeLabel(r.reason) === "Unable to Attend").length
-    const otherCount = requests.filter(r => getRequestTypeLabel(r.reason) === "Other").length
-
-    // ── Filtering ─────────────────────────────────────────────────────────────
+    // ── FILTERING ─────────────────────────────────────────────────────────────
     const filteredRequests = useMemo(() => {
         return requests
             .filter(req => statusFilter === "ALL" || req.status.toLowerCase() === statusFilter.toLowerCase())
             .filter(req => categoryFilter === "ALL" || getStudentCategory(req) === categoryFilter)
             .filter(req => requestTypeFilter === "ALL" || getRequestTypeLabel(req.reason) === requestTypeFilter)
+            .filter(req => {
+                const usnKey = (req.usn || "").trim().toUpperCase()
+                const count = requestsByUsn[usnKey]?.length || 1
+                if (requestCountFilter === "1") return count === 1
+                if (requestCountFilter === "2-5") return count >= 2 && count <= 5
+                if (requestCountFilter === ">5") return count > 5
+                return true
+            })
             .filter(req => {
                 if (!searchTerm.trim()) return true
                 const t = searchTerm.toLowerCase()
@@ -202,98 +230,94 @@ export default function AdminDashboard() {
                     return matchesName && matchesRating
                 })
             })
-    }, [requests, statusFilter, categoryFilter, requestTypeFilter, searchTerm, skillSearchTerm, minRatingFilter])
-
-    // ── STAT CARDS ────────────────────────────────────────────────────────────
-    const statCards = [
-        { label: "Total Requests", value: requests.length, icon: Users, color: "text-blue-600", bg: "border-blue-100" },
-        { label: "Pending", value: pendingCount, icon: Clock, color: "text-amber-600", bg: "border-amber-100" },
-        { label: "Under Review", value: reviewCount, icon: AlertCircle, color: "text-orange-600", bg: "border-orange-100" },
-        { label: "Resolved", value: resolvedCount, icon: CheckCircle2, color: "text-emerald-600", bg: "border-emerald-100" },
-        { label: "Rejected", value: rejectedCount, icon: XCircle, color: "text-rose-600", bg: "border-rose-100" },
-    ]
+    }, [requests, statusFilter, categoryFilter, requestTypeFilter, requestCountFilter, searchTerm, skillSearchTerm, minRatingFilter, requestsByUsn])
 
     return (
         <div className="space-y-6">
             <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
-            {/* ── TOP STATS ROW ── */}
+            {/* ── STUDENT REQUEST HISTORY ANALYTICS CARDS ── */}
             <div className="grid gap-4 grid-cols-2 md:grid-cols-5">
-                {statCards.map((s, i) => (
-                    <Card key={i} className={cn("shadow-sm hover:shadow-md transition-shadow border", s.bg)}>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 pt-4 px-4">
-                            <CardTitle className="text-xs font-medium text-gray-600">{s.label}</CardTitle>
-                            <s.icon className={cn("h-4 w-4", s.color)} />
-                        </CardHeader>
-                        <CardContent className="px-4 pb-4">
-                            <div className={cn("text-2xl font-bold", s.color)}>{s.value}</div>
-                        </CardContent>
-                    </Card>
-                ))}
+                <Card className="border-blue-100 shadow-sm bg-gradient-to-br from-blue-50/50 to-white">
+                    <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4">
+                        <CardTitle className="text-xs font-medium text-gray-600">Total Requests Submitted</CardTitle>
+                        <Hash className="h-4 w-4 text-blue-600" />
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4">
+                        <div className="text-2xl font-bold text-blue-700">{totalRequestsCount}</div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-emerald-100 shadow-sm bg-gradient-to-br from-emerald-50/50 to-white">
+                    <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4">
+                        <CardTitle className="text-xs font-medium text-gray-600">Unique Students</CardTitle>
+                        <UserCheck className="h-4 w-4 text-emerald-600" />
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4">
+                        <div className="text-2xl font-bold text-emerald-700">{uniqueStudentsCount}</div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-indigo-100 shadow-sm bg-gradient-to-br from-indigo-50/50 to-white">
+                    <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4">
+                        <CardTitle className="text-xs font-medium text-gray-600">Avg Requests / Student</CardTitle>
+                        <Layers className="h-4 w-4 text-indigo-600" />
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4">
+                        <div className="text-2xl font-bold text-indigo-700">{avgRequestsPerStudent}</div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-amber-100 shadow-sm bg-gradient-to-br from-amber-50/50 to-white">
+                    <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4">
+                        <CardTitle className="text-xs font-medium text-gray-600">Multiple Requests (&gt;1)</CardTitle>
+                        <Repeat className="h-4 w-4 text-amber-600" />
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4">
+                        <div className="text-2xl font-bold text-amber-700">{studentsWithMultipleRequests}</div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-rose-100 shadow-sm bg-gradient-to-br from-rose-50/50 to-white">
+                    <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4">
+                        <CardTitle className="text-xs font-medium text-gray-600">High Frequency (&gt;5)</CardTitle>
+                        <AlertTriangle className="h-4 w-4 text-rose-600" />
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4">
+                        <div className="text-2xl font-bold text-rose-700">{studentsWithMoreThan5Requests}</div>
+                    </CardContent>
+                </Card>
             </div>
 
-            {/* ── CATEGORY & REQUEST TYPE CARDS ── */}
-            <div className="grid gap-4 md:grid-cols-2">
-                {/* Category Breakdown */}
-                <Card className="border-gray-200 shadow-sm">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-                            <Filter className="h-4 w-4 text-blue-600" /> Student Category Breakdown
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-3 gap-3">
-                            {[
-                                { label: "IT Students", value: itCount, icon: Laptop, color: "text-blue-700", bg: "bg-blue-50 border-blue-200" },
-                                { label: "Non-IT Students", value: nonItCount, icon: Briefcase, color: "text-amber-700", bg: "bg-amber-50 border-amber-200" },
-                                { label: "Core Students", value: coreCount, icon: Wrench, color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200" },
-                            ].map((c, i) => (
-                                <div key={i} className={cn("rounded-xl border p-3 text-center", c.bg)}>
-                                    <c.icon className={cn("h-5 w-5 mx-auto mb-1", c.color)} />
-                                    <div className={cn("text-xl font-bold", c.color)}>{c.value}</div>
-                                    <div className="text-[10px] text-gray-600 mt-0.5">{c.label}</div>
-                                </div>
-                            ))}
+            {/* ── CATEGORY & STATUS CARDS ── */}
+            <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
+                {[
+                    { label: "Pending", value: pendingCount, icon: Clock, color: "text-amber-600", bg: "bg-amber-50 border-amber-200" },
+                    { label: "Under Review", value: reviewCount, icon: AlertCircle, color: "text-orange-600", bg: "bg-orange-50 border-orange-200" },
+                    { label: "Resolved", value: resolvedCount, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-200" },
+                    { label: "Rejected", value: rejectedCount, icon: XCircle, color: "text-rose-600", bg: "bg-rose-50 border-rose-200" },
+                ].map((s, i) => (
+                    <div key={i} className={cn("rounded-xl border p-4 flex items-center justify-between", s.bg)}>
+                        <div>
+                            <span className="text-xs font-semibold text-gray-600 block">{s.label}</span>
+                            <span className={cn("text-2xl font-bold mt-1 block", s.color)}>{s.value}</span>
                         </div>
-                    </CardContent>
-                </Card>
-
-                {/* Request Type Breakdown */}
-                <Card className="border-gray-200 shadow-sm">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-                            <BookOpen className="h-4 w-4 text-purple-600" /> Request Type Breakdown
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-2 gap-3">
-                            {[
-                                { label: "Superset Unblock", value: unblockCount, color: "text-purple-700", bg: "bg-purple-50 border-purple-200" },
-                                { label: "Enrollment / Registration", value: registerCount, color: "text-orange-700", bg: "bg-orange-50 border-orange-200" },
-                                { label: "Unable to Attend", value: attendCount, color: "text-red-700", bg: "bg-red-50 border-red-200" },
-                                { label: "Other Requests", value: otherCount, color: "text-gray-700", bg: "bg-gray-50 border-gray-200" },
-                            ].map((r, i) => (
-                                <div key={i} className={cn("rounded-xl border p-3", r.bg)}>
-                                    <div className={cn("text-xl font-bold", r.color)}>{r.value}</div>
-                                    <div className="text-[10px] text-gray-600 mt-0.5">{r.label}</div>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
+                        <s.icon className={cn("h-6 w-6 opacity-80", s.color)} />
+                    </div>
+                ))}
             </div>
 
             {/* ── VIEW DETAILS MODAL ── */}
             {showDetailsModal && selectedRequest && (
                 <div className="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-gray-200">
+                    <div className="bg-white rounded-xl shadow-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-gray-200">
                         {/* Modal Header */}
                         <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-5 flex items-center justify-between">
                             <div>
-                                <p className="text-xs text-blue-300 font-semibold uppercase tracking-wider mb-0.5">Request Details</p>
+                                <p className="text-xs text-blue-300 font-semibold uppercase tracking-wider mb-0.5">Request & History Overview</p>
                                 <h3 className="text-lg font-bold">{selectedRequest.name}</h3>
                                 <p className="text-xs text-blue-200 mt-0.5">
-                                    {selectedRequest.usn}
+                                    USN: <span className="font-mono text-white font-bold">{selectedRequest.usn}</span>
                                     {selectedRequest.department ? ` · ${selectedRequest.department}` : ""}
                                     {selectedRequest.semester ? ` (${selectedRequest.semester})` : ""}
                                 </p>
@@ -310,37 +334,7 @@ export default function AdminDashboard() {
                         </div>
 
                         <div className="p-5 space-y-5 overflow-y-auto flex-1">
-                            <StudentFullFormDetails request={selectedRequest} />
-
-                            {/* Decision Section */}
-                            {(selectedRequest.status === 'Resolved' || selectedRequest.status === 'Forwarded' || selectedRequest.status === 'Rejected') &&
-                                (selectedRequest.super_admin_decision || selectedRequest.revoke_date) && (
-                                    <div className="space-y-3 pt-4 border-t border-gray-200">
-                                        <label className="text-xs font-medium text-gray-500">
-                                            {selectedRequest.status === 'Rejected' ? 'Rejection Details' : 'Super Admin Decision'}
-                                        </label>
-                                        {selectedRequest.super_admin_decision && (
-                                            <div className={cn("p-4 rounded-lg border",
-                                                selectedRequest.status === 'Rejected'
-                                                    ? "bg-rose-50 border-rose-200 text-rose-900"
-                                                    : "bg-emerald-50 border-emerald-200 text-emerald-900"
-                                            )}>
-                                                <p className="text-sm font-medium mb-1">
-                                                    {selectedRequest.status === 'Rejected' ? '❌ Request Rejected' : '✓ Request Resolved'}
-                                                </p>
-                                                <p className="text-sm">{selectedRequest.super_admin_decision}</p>
-                                            </div>
-                                        )}
-                                        {selectedRequest.revoke_date && (
-                                            <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
-                                                <p className="text-sm text-amber-900 font-medium mb-1">⚠️ Student Access Blocked</p>
-                                                <p className="text-sm text-amber-700">
-                                                    Blocked until <strong>{new Date(selectedRequest.revoke_date).toLocaleDateString()}</strong>
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                            <StudentFullFormDetails request={selectedRequest} allRequests={requests} />
 
                             {/* Internal Notes / Comments */}
                             <div className="space-y-3 pt-4 border-t border-gray-200">
@@ -423,15 +417,6 @@ export default function AdminDashboard() {
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
-                        <div className="bg-blue-50 p-3 rounded-lg border border-blue-200 flex items-center gap-3 mb-4">
-                            <div className="h-9 w-9 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 font-medium">
-                                {selectedRequest.name.charAt(0)}
-                            </div>
-                            <div>
-                                <p className="text-sm font-medium text-gray-900">{selectedRequest.name}</p>
-                                <p className="text-xs text-blue-600 font-medium">{selectedRequest.usn}</p>
-                            </div>
-                        </div>
                         <textarea
                             autoFocus value={comment}
                             onChange={(e) => setComment(e.target.value)}
@@ -446,17 +431,17 @@ export default function AdminDashboard() {
                 </div>
             )}
 
-            {/* ── REQUESTS TABLE WITH FILTERS ── */}
+            {/* ── REQUESTS TABLE WITH TOTAL REQUESTS COLUMN & FILTERS ── */}
             <Card className="border-gray-200 overflow-hidden shadow-sm">
                 <CardHeader className="bg-gradient-to-r from-white to-gray-50/50 border-b border-gray-200 py-5 px-6">
                     <div className="flex flex-col gap-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <CardTitle className="text-lg font-semibold text-gray-900">
-                                    Student Requests — {filteredRequests.length} shown
+                                    Student Requests Table — {filteredRequests.length} shown
                                 </CardTitle>
                                 <CardDescription className="text-gray-500 text-xs mt-1">
-                                    View, filter, and manage all submitted student requests
+                                    View student profiles, total request counts, and complete history
                                 </CardDescription>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -477,8 +462,7 @@ export default function AdminDashboard() {
 
                         {/* Advanced Filters Panel */}
                         {showFilters && (
-                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 p-4 bg-blue-50/50 rounded-xl border border-blue-100">
-                                {/* Search */}
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3 p-4 bg-blue-50/50 rounded-xl border border-blue-100">
                                 <div className="col-span-2 relative">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                                     <input type="text" placeholder="Name, USN, Email, Phone..."
@@ -507,7 +491,6 @@ export default function AdminDashboard() {
                                         <option value="Resolved">Resolved</option>
                                         <option value="Rejected">Rejected</option>
                                         <option value="Hold">On Hold</option>
-                                        <option value="Forwarded">Escalated</option>
                                     </select>
                                 </div>
 
@@ -523,33 +506,22 @@ export default function AdminDashboard() {
                                     </select>
                                 </div>
 
-                                {/* Skill Search */}
-                                <div className="relative">
-                                    <Award className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-amber-500" />
-                                    <input type="text" placeholder="Filter by Skill..."
-                                        className="pl-9 pr-3 py-2 h-9 w-full text-xs border border-gray-300 rounded-lg focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 focus:outline-none bg-white"
-                                        value={skillSearchTerm} onChange={e => setSkillSearchTerm(e.target.value)} />
-                                </div>
-
-                                {/* Min Rating */}
-                                <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-3 h-9">
-                                    <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400 flex-shrink-0" />
-                                    <select value={minRatingFilter} onChange={e => setMinRatingFilter(Number(e.target.value))}
-                                        className="text-xs font-semibold bg-transparent text-gray-800 focus:outline-none cursor-pointer flex-1">
-                                        <option value={0}>All Ratings</option>
-                                        <option value={1}>1+ Star</option>
-                                        <option value={2}>2+ Stars</option>
-                                        <option value={3}>3+ Stars</option>
-                                        <option value={4}>4+ Stars</option>
-                                        <option value={5}>5 Stars</option>
+                                {/* Request Frequency Filter */}
+                                <div>
+                                    <select value={requestCountFilter} onChange={e => setRequestCountFilter(e.target.value)}
+                                        className="w-full h-9 text-xs border border-gray-300 rounded-lg px-2 bg-white focus:ring-1 focus:ring-blue-500 focus:outline-none font-medium text-blue-900">
+                                        <option value="ALL">All Frequencies</option>
+                                        <option value="1">1 Request</option>
+                                        <option value="2-5">2 – 5 Requests</option>
+                                        <option value=">5">More Than 5 (&gt;5)</option>
                                     </select>
                                 </div>
 
-                                {/* Clear */}
+                                {/* Clear All */}
                                 <Button variant="ghost" size="sm" className="h-9 text-xs text-gray-500 hover:text-gray-700"
                                     onClick={() => {
                                         setSearchTerm(""); setCategoryFilter("ALL"); setStatusFilter("ALL")
-                                        setRequestTypeFilter("ALL"); setSkillSearchTerm(""); setMinRatingFilter(0)
+                                        setRequestTypeFilter("ALL"); setRequestCountFilter("ALL"); setSkillSearchTerm(""); setMinRatingFilter(0)
                                     }}>
                                     Clear All
                                 </Button>
@@ -569,14 +541,14 @@ export default function AdminDashboard() {
                             <table className="w-full text-sm">
                                 <thead>
                                     <tr className="bg-gray-50 text-gray-600 text-xs font-semibold border-b border-gray-200">
-                                        <th className="px-4 py-3 text-left">Student</th>
+                                        <th className="px-4 py-3 text-left">Student Name</th>
                                         <th className="px-4 py-3 text-left">USN</th>
-                                        <th className="px-4 py-3 text-left hidden md:table-cell">Contact</th>
                                         <th className="px-4 py-3 text-left hidden lg:table-cell">Dept / Sem</th>
                                         <th className="px-4 py-3 text-left">Category</th>
                                         <th className="px-4 py-3 text-left">Request Type</th>
                                         <th className="px-4 py-3 text-left">Status</th>
-                                        <th className="px-4 py-3 text-left hidden md:table-cell">Submitted</th>
+                                        <th className="px-4 py-3 text-center bg-blue-50/50 text-blue-900">Total Requests</th>
+                                        <th className="px-4 py-3 text-left hidden md:table-cell">Submitted Date</th>
                                         <th className="px-4 py-3 text-right">Actions</th>
                                     </tr>
                                 </thead>
@@ -584,6 +556,9 @@ export default function AdminDashboard() {
                                     {filteredRequests.map((req) => {
                                         const category = getStudentCategory(req)
                                         const reqTypeLabel = getRequestTypeLabel(req.reason)
+                                        const usnKey = (req.usn || "").trim().toUpperCase()
+                                        const studentTotalCount = requestsByUsn[usnKey]?.length || 1
+
                                         return (
                                             <tr key={req.id}
                                                 className="hover:bg-blue-50/20 transition-colors group cursor-pointer"
@@ -598,11 +573,6 @@ export default function AdminDashboard() {
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     <div className="font-mono text-xs font-bold text-blue-700 uppercase">{req.usn}</div>
-                                                </td>
-                                                <td className="px-4 py-3 hidden md:table-cell">
-                                                    <div className="text-xs text-gray-600 flex items-center gap-1">
-                                                        <Phone className="h-3 w-3 text-gray-400" />{req.phone || "—"}
-                                                    </div>
                                                 </td>
                                                 <td className="px-4 py-3 hidden lg:table-cell">
                                                     <div className="text-xs text-gray-600">{req.department || "General"}</div>
@@ -623,6 +593,16 @@ export default function AdminDashboard() {
                                                         {req.status}
                                                     </span>
                                                 </td>
+                                                {/* TOTAL REQUESTS COLUMN */}
+                                                <td className="px-4 py-3 text-center bg-blue-50/30">
+                                                    <span className={cn("inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black border shadow-xs",
+                                                        studentTotalCount > 5 ? "bg-rose-100 text-rose-800 border-rose-300" :
+                                                            studentTotalCount > 1 ? "bg-indigo-100 text-indigo-800 border-indigo-300" :
+                                                                "bg-blue-100 text-blue-800 border-blue-200"
+                                                    )}>
+                                                        <HistoryIcon className="h-3 w-3" /> {studentTotalCount} {studentTotalCount === 1 ? 'Req' : 'Reqs'}
+                                                    </span>
+                                                </td>
                                                 <td className="px-4 py-3 hidden md:table-cell">
                                                     <div className="text-xs text-gray-500">
                                                         {new Date(req.created_at).toLocaleDateString()}
@@ -632,7 +612,7 @@ export default function AdminDashboard() {
                                                     <div className="flex items-center justify-end gap-1">
                                                         <Button variant="ghost" size="icon"
                                                             className="h-8 w-8 text-blue-500 hover:text-blue-700 hover:bg-blue-50"
-                                                            title="View Details"
+                                                            title="View Profile & Request History"
                                                             onClick={() => handleViewDetails(req)}>
                                                             <Eye className="h-4 w-4" />
                                                         </Button>
@@ -660,12 +640,6 @@ export default function AdminDashboard() {
                                                                 <PauseCircle className="h-4 w-4" />
                                                             </Button>
                                                         )}
-                                                        <Button variant="ghost" size="icon"
-                                                            className="h-8 w-8 text-gray-400 hover:text-gray-700 hover:bg-gray-100"
-                                                            title="Add Note"
-                                                            onClick={() => { setSelectedRequest(req); setShowCommentModal(true) }}>
-                                                            <MessageSquare className="h-4 w-4" />
-                                                        </Button>
                                                     </div>
                                                 </td>
                                             </tr>
