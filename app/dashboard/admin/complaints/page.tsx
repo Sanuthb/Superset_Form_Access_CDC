@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Search, Filter, Eye, MessageSquare, X, FileText, ExternalLink, Trash, FileDown, CheckSquare, Square } from "lucide-react"
+import { Search, Filter, Eye, MessageSquare, X, FileText, ExternalLink, Trash, FileDown, CheckSquare, Square, Laptop, Briefcase, Wrench } from "lucide-react"
 import { cn } from "@/lib/utils"
-
 import { StudentFullFormDetails, BlockRequestDetails } from "@/components/StudentFullFormDetails"
+import { getStudentCategory, StudentCategory } from "@/lib/category"
 
 interface Comment {
     id: string
@@ -21,6 +21,7 @@ export default function AdminComplaintsPage() {
     const [requests, setRequests] = useState<BlockRequest[]>([])
     const [loading, setLoading] = useState(true)
     const [searchTerm, setSearchTerm] = useState("")
+    const [categoryFilter, setCategoryFilter] = useState<string>("ALL")
     const [selectedRequest, setSelectedRequest] = useState<BlockRequest | null>(null)
     const [showDetailsModal, setShowDetailsModal] = useState(false)
     const [showCommentModal, setShowCommentModal] = useState(false)
@@ -176,29 +177,26 @@ export default function AdminComplaintsPage() {
     }
 
     const exportCSV = () => {
-        // Define headers
-        const headers = ["ID", "Name", "USN", "Email", "Phone", "Reason", "Status", "File URL", "Submitted At"]
+        const headers = ["ID", "Name", "USN", "Category", "Email", "Phone", "Reason", "Status", "File URL", "Submitted At"]
 
-        // Map data to rows
         const rows = requests.map(req => [
             req.id,
             req.name,
             req.usn,
+            getStudentCategory(req),
             req.email,
             req.phone,
-            `"${req.reason.replace(/"/g, '""')}"`, // Escape quotes in reason
+            `"${req.reason.replace(/"/g, '""')}"`,
             req.status,
             req.file_url ? `${window.location.origin}${req.file_url}` : "N/A",
             new Date(req.created_at).toLocaleString()
         ])
 
-        // Combine headers and rows
         const csvContent = [
             headers.join(","),
             ...rows.map(row => row.join(","))
         ].join("\n")
 
-        // Create blob and download
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
         const url = URL.createObjectURL(blob)
         const link = document.createElement("a")
@@ -220,11 +218,24 @@ export default function AdminComplaintsPage() {
         }
     }
 
-    // Admin complaints page shows all requests for management
-    const filteredRequests = requests.filter(req =>
-        req.usn.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        req.name.toLowerCase().includes(searchTerm.toLowerCase())
-    )
+    const getCategoryBadge = (cat: StudentCategory) => {
+        switch (cat) {
+            case "IT": return "bg-blue-100 text-blue-800 border-blue-200"
+            case "Non-IT": return "bg-amber-100 text-amber-800 border-amber-200"
+            case "Core": return "bg-emerald-100 text-emerald-800 border-emerald-200"
+            default: return "bg-gray-100 text-gray-800 border-gray-200"
+        }
+    }
+
+    const filteredRequests = requests
+        .filter(req => {
+            if (categoryFilter === "ALL") return true
+            return getStudentCategory(req) === categoryFilter
+        })
+        .filter(req =>
+            req.usn.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            req.name.toLowerCase().includes(searchTerm.toLowerCase())
+        )
 
     return (
         <div className="space-y-6">
@@ -243,7 +254,7 @@ export default function AdminComplaintsPage() {
                         </div>
 
                         <div className="p-6 space-y-6 overflow-y-auto">
-                            {/* Status Badge & Overview Header */}
+                            {/* Status Badge */}
                             <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
                                 <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Submission Status</span>
                                 <span className={cn("px-3 py-1 rounded-full text-xs font-semibold border", getStatusStyles(selectedRequest.status))}>
@@ -253,46 +264,6 @@ export default function AdminComplaintsPage() {
 
                             {/* Full Student Form Details Component */}
                             <StudentFullFormDetails request={selectedRequest} />
-                            {/* Super Admin / Admin Decision Section - Show when reviewed */}
-                            {(selectedRequest.status === 'Resolved' || selectedRequest.status === 'Forwarded' || selectedRequest.status === 'Rejected') && (selectedRequest.super_admin_decision || selectedRequest.revoke_date) && (
-                                <div className="space-y-3 pt-4 border-t border-gray-200">
-                                    <label className="text-xs font-medium text-gray-500">
-                                        {selectedRequest.status === 'Rejected' ? 'Rejection Details' : 'Super Admin Decision'}
-                                    </label>
-
-                                    {selectedRequest.super_admin_decision && (
-                                        <div className={cn(
-                                            "p-4 rounded-lg border",
-                                            selectedRequest.status === 'Rejected'
-                                                ? "bg-rose-50 border-rose-200 text-rose-900"
-                                                : "bg-emerald-50 border-emerald-200 text-emerald-900"
-                                        )}>
-                                            <p className="text-sm font-medium mb-1">
-                                                {selectedRequest.status === 'Rejected' ? '❌ Request Rejected' : '✓ Complaint Resolved'}
-                                            </p>
-                                            <p className={cn(
-                                                "text-sm",
-                                                selectedRequest.status === 'Rejected' ? "text-rose-700" : "text-emerald-700"
-                                            )}>{selectedRequest.super_admin_decision}</p>
-                                        </div>
-                                    )}
-
-                                    {selectedRequest.revoke_date && (
-                                        <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
-                                            <p className="text-sm text-amber-900 font-medium mb-1">⚠️ Student Access Blocked</p>
-                                            <p className="text-sm text-amber-700">
-                                                Student access has been restricted until{' '}
-                                                <strong className="font-bold">
-                                                    {new Date(selectedRequest.revoke_date).toLocaleDateString()}
-                                                </strong>
-                                            </p>
-                                            <p className="text-xs text-amber-600 mt-2">
-                                                Admin needs to enforce this restriction in the system.
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
 
                             <div className="space-y-3 pt-4 border-t border-gray-200">
                                 <div className="flex items-center justify-between">
@@ -401,7 +372,7 @@ export default function AdminComplaintsPage() {
                             <CardTitle className="text-xl font-semibold text-gray-900">All Complaints</CardTitle>
                             <CardDescription className="text-gray-600 text-sm mt-1">View and manage all student requests.</CardDescription>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             {selectedIds.length > 0 && (
                                 <Button
                                     onClick={bulkDelete}
@@ -421,6 +392,22 @@ export default function AdminComplaintsPage() {
                                 <FileDown className="h-4 w-4" />
                                 Export CSV
                             </Button>
+
+                            {/* Category Filter */}
+                            <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-3 py-1.5 shadow-sm">
+                                <Filter className="h-4 w-4 text-blue-600" />
+                                <span className="text-xs font-semibold text-gray-600">Category:</span>
+                                <select
+                                    value={categoryFilter}
+                                    onChange={(e) => setCategoryFilter(e.target.value)}
+                                    className="text-xs font-bold bg-transparent text-gray-900 focus:outline-none cursor-pointer"
+                                >
+                                    <option value="ALL">All Categories</option>
+                                    <option value="IT">IT Students</option>
+                                    <option value="Non-IT">Non-IT Students</option>
+                                    <option value="Core">Core Students</option>
+                                </select>
+                            </div>
 
                             <div className="relative group">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
@@ -457,6 +444,7 @@ export default function AdminComplaintsPage() {
                                         </th>
                                         <th className="px-6 py-4 text-left">USN</th>
                                         <th className="px-6 py-4 text-left">Name</th>
+                                        <th className="px-6 py-4 text-left">Student Category</th>
                                         <th className="px-6 py-4 text-left">Status</th>
                                         <th className="px-6 py-4 text-left">Block Status</th>
                                         <th className="px-6 py-4 text-left">Date</th>
@@ -464,73 +452,81 @@ export default function AdminComplaintsPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-200">
-                                    {filteredRequests.map((req) => (
-                                        <tr key={req.id} className="hover:bg-blue-50/30 transition-all duration-200 group cursor-pointer">
-                                            <td className="px-6 py-4">
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); toggleSelection(req.id); }}
-                                                    className="text-gray-300 hover:text-blue-600 transition-all hover:scale-110 active:scale-95"
-                                                >
-                                                    {selectedIds.includes(req.id) ? (
-                                                        <CheckSquare className="h-4 w-4 text-blue-600" />
+                                    {filteredRequests.map((req) => {
+                                        const category = getStudentCategory(req)
+                                        return (
+                                            <tr key={req.id} className="hover:bg-blue-50/30 transition-all duration-200 group cursor-pointer">
+                                                <td className="px-6 py-4">
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); toggleSelection(req.id); }}
+                                                        className="text-gray-300 hover:text-blue-600 transition-all hover:scale-110 active:scale-95"
+                                                    >
+                                                        {selectedIds.includes(req.id) ? (
+                                                            <CheckSquare className="h-4 w-4 text-blue-600" />
+                                                        ) : (
+                                                            <Square className="h-4 w-4" />
+                                                        )}
+                                                    </button>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <div className="font-medium text-blue-700 group-hover:text-blue-800 transition-colors">{req.usn}</div>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <div className="font-medium text-gray-900 group-hover:text-gray-950 transition-colors">{req.name}</div>
+                                                    <div className="text-xs text-gray-500 mt-1">{req.email}</div>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className={cn("px-2.5 py-0.5 rounded-md text-xs font-bold border", getCategoryBadge(category))}>
+                                                        {category}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className={cn("px-2.5 py-1 rounded-full text-xs font-medium border transition-all group-hover:scale-105", getStatusStyles(req.status))}>
+                                                        {req.status}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    {req.revoke_date ? (
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200">
+                                                                ⚠️ Blocked
+                                                            </span>
+                                                            <span className="text-xs text-gray-600">
+                                                                until {new Date(req.revoke_date).toLocaleDateString()}
+                                                            </span>
+                                                        </div>
                                                     ) : (
-                                                        <Square className="h-4 w-4" />
+                                                        <span className="text-xs text-gray-400">Not blocked</span>
                                                     )}
-                                                </button>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="font-medium text-blue-700 group-hover:text-blue-800 transition-colors">{req.usn}</div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="font-medium text-gray-900 group-hover:text-gray-950 transition-colors">{req.name}</div>
-                                                <div className="text-xs text-gray-500 mt-1">{req.email}</div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <span className={cn("px-2.5 py-1 rounded-full text-xs font-medium border transition-all group-hover:scale-105", getStatusStyles(req.status))}>
-                                                    {req.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                {req.revoke_date ? (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200">
-                                                            ⚠️ Blocked
-                                                        </span>
-                                                        <span className="text-xs text-gray-600">
-                                                            until {new Date(req.revoke_date).toLocaleDateString()}
-                                                        </span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <div className="text-gray-600 text-xs">{new Date(req.created_at).toLocaleDateString()}</div>
+                                                </td>
+                                                <td className="px-6 py-4 text-right">
+                                                    <div className="flex items-center justify-end gap-2">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-8 w-8 text-gray-400 hover:text-blue-600 hover:bg-blue-50 hover:scale-110 active:scale-95 transition-all"
+                                                            onClick={() => handleViewDetails(req)}
+                                                            title="View Details"
+                                                        >
+                                                            <Eye className="h-4 w-4" />
+                                                        </Button>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50 hover:scale-110 active:scale-95 transition-all"
+                                                            onClick={(e) => { e.stopPropagation(); deleteRequest(req.id); }}
+                                                            title="Delete Request"
+                                                        >
+                                                            <Trash className="h-4 w-4" />
+                                                        </Button>
                                                     </div>
-                                                ) : (
-                                                    <span className="text-xs text-gray-400">Not blocked</span>
-                                                )}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="text-gray-600 text-xs">{new Date(req.created_at).toLocaleDateString()}</div>
-                                            </td>
-                                            <td className="px-6 py-4 text-right">
-                                                <div className="flex items-center justify-end gap-2">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-8 w-8 text-gray-400 hover:text-blue-600 hover:bg-blue-50 hover:scale-110 active:scale-95 transition-all"
-                                                        onClick={() => handleViewDetails(req)}
-                                                        title="View Details"
-                                                    >
-                                                        <Eye className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50 hover:scale-110 active:scale-95 transition-all"
-                                                        onClick={(e) => { e.stopPropagation(); deleteRequest(req.id); }}
-                                                        title="Delete Request"
-                                                    >
-                                                        <Trash className="h-4 w-4" />
-                                                    </Button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                                </td>
+                                            </tr>
+                                        )
+                                    })}
                                 </tbody>
                             </table>
                             {filteredRequests.length === 0 && (
@@ -539,7 +535,7 @@ export default function AdminComplaintsPage() {
                                         <Search className="h-6 w-6 text-gray-400" />
                                     </div>
                                     <h3 className="text-base font-medium text-gray-900 mb-1">No matching requests</h3>
-                                    <p className="text-gray-500 text-sm">Your search didn't return any results.</p>
+                                    <p className="text-gray-500 text-sm">Your search or filter criteria didn't return any results.</p>
                                 </div>
                             )}
                         </div>

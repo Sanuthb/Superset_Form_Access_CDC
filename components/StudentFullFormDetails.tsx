@@ -14,9 +14,12 @@ import {
     Calendar,
     CheckCircle2,
     Shield,
-    Image as ImageIcon
+    Image as ImageIcon,
+    Layers
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { getStudentCategory, getCleanReason, StudentCategory } from "@/lib/category"
+import { CATEGORY_SKILLS_DATA } from "@/lib/skillsData"
 
 export interface BlockRequestDetails {
     id: string
@@ -37,6 +40,9 @@ export interface BlockRequestDetails {
     resume_id?: string
     coding_plan?: string
     placement_commitment?: string
+    student_category?: StudentCategory
+    department?: string
+    semester?: string
     revoke_date?: string
     super_admin_decision?: string
     created_at: string
@@ -47,8 +53,12 @@ interface StudentFullFormDetailsProps {
 }
 
 export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps) {
+    const category = request.student_category || getStudentCategory(request)
+    const cleanReason = getCleanReason(request.reason)
+    const isIT = category === "IT"
+
     // Parse skills if string
-    let parsedSkills: { name: string; rating: number }[] = []
+    let parsedSkills: { name: string; category?: string; rating: number }[] = []
     if (request.skills) {
         if (typeof request.skills === "string") {
             try {
@@ -61,14 +71,32 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
         }
     }
 
+    const getCategoryBadgeStyles = (cat: StudentCategory) => {
+        switch (cat) {
+            case "IT": return "bg-blue-100 text-blue-800 border-blue-200"
+            case "Non-IT": return "bg-amber-100 text-amber-800 border-amber-200"
+            case "Core": return "bg-emerald-100 text-emerald-800 border-emerald-200"
+            default: return "bg-gray-100 text-gray-800 border-gray-200"
+        }
+    }
+
     return (
         <div className="space-y-6">
             {/* 1. BASIC STUDENT INFO */}
             <div className="bg-gradient-to-r from-blue-50/50 to-indigo-50/50 p-4 rounded-xl border border-blue-100/80 space-y-4">
-                <div className="flex items-center gap-2 text-blue-900 font-semibold text-sm border-b border-blue-200/60 pb-2">
-                    <User className="h-4 w-4 text-blue-600" />
-                    <span>Basic Information</span>
+                <div className="flex items-center justify-between border-b border-blue-200/60 pb-2">
+                    <div className="flex items-center gap-2 text-blue-900 font-semibold text-sm">
+                        <User className="h-4 w-4 text-blue-600" />
+                        <span>Basic Information</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <Layers className="h-3.5 w-3.5 text-gray-500" />
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${getCategoryBadgeStyles(category)}`}>
+                            {category} Student
+                        </span>
+                    </div>
                 </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <span className="text-xs text-gray-500 font-medium block">Full Name</span>
@@ -90,6 +118,18 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                         </span>
                         <p className="text-sm font-medium text-gray-800 mt-0.5">{request.phone || "N/A"}</p>
                     </div>
+                    <div>
+                        <span className="text-xs text-gray-500 font-medium block">Department & Semester</span>
+                        <p className="text-sm font-medium text-gray-800 mt-0.5">
+                            {request.department || "General"} {request.semester ? `(${request.semester})` : ""}
+                        </p>
+                    </div>
+                    <div>
+                        <span className="text-xs text-gray-500 font-medium block">Student Category</span>
+                        <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-md text-xs font-bold border ${getCategoryBadgeStyles(category)}`}>
+                            {category}
+                        </span>
+                    </div>
                 </div>
             </div>
 
@@ -98,7 +138,7 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                 <span className="text-xs font-semibold text-gray-600 block mb-1.5 uppercase tracking-wider">
                     Reason for Request
                 </span>
-                <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{request.reason || "No reason provided."}</p>
+                <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{cleanReason || "No reason provided."}</p>
             </div>
 
             {/* 2. GITHUB PROFILE */}
@@ -110,7 +150,7 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                         </div>
                         <span className="text-sm font-semibold text-gray-900">GitHub Profile</span>
                     </div>
-                    {request.github_url && (
+                    {isIT && request.github_url && request.github_url !== "Not Applicable" && (
                         <a
                             href={request.github_url}
                             target="_blank"
@@ -122,7 +162,12 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                     )}
                 </div>
 
-                {request.github_url ? (
+                {!isIT ? (
+                    <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 flex items-center justify-between text-xs text-gray-500">
+                        <span>GitHub Profile Details</span>
+                        <span className="font-semibold text-gray-600 bg-gray-200 px-2 py-0.5 rounded">Not Applicable</span>
+                    </div>
+                ) : request.github_url && request.github_url !== "Not Applicable" ? (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gray-50 p-3 rounded-lg border border-gray-200/80">
                         <div className="truncate">
                             <span className="text-xs text-gray-500 block">URL</span>
@@ -155,10 +200,10 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                             <Code2 className="h-4 w-4" />
                         </div>
                         <span className="text-sm font-semibold text-gray-900">
-                            Coding Profile ({request.coding_platform || "Platform Not Specified"})
+                            Coding Profile {isIT && request.coding_platform ? `(${request.coding_platform})` : ""}
                         </span>
                     </div>
-                    {request.coding_profile_url && (
+                    {isIT && request.coding_profile_url && request.coding_profile_url !== "Not Applicable" && (
                         <a
                             href={request.coding_profile_url}
                             target="_blank"
@@ -170,7 +215,12 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                     )}
                 </div>
 
-                {request.coding_profile_url ? (
+                {!isIT ? (
+                    <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 flex items-center justify-between text-xs text-gray-500">
+                        <span>Coding Platform & Profile Details</span>
+                        <span className="font-semibold text-gray-600 bg-gray-200 px-2 py-0.5 rounded">Not Applicable</span>
+                    </div>
+                ) : request.coding_profile_url && request.coding_profile_url !== "Not Applicable" ? (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-blue-50/50 p-3 rounded-lg border border-blue-100">
                         <div className="truncate">
                             <span className="text-xs text-gray-500 block">Platform & Profile URL</span>
@@ -195,41 +245,36 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                 )}
             </div>
 
-            {/* 4. CODING PREPARATION PLAN */}
-            <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
-                <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
-                    <div className="p-1.5 bg-indigo-600 text-white rounded-lg">
-                        <Code2 className="h-4 w-4" />
-                    </div>
-                    <span className="text-sm font-semibold text-gray-900">3-Month Coding Preparation Plan</span>
-                </div>
-                <div className="bg-indigo-50/40 p-3.5 rounded-lg border border-indigo-100 text-xs text-gray-800 space-y-1">
-                    <span className="font-semibold text-indigo-900 block mb-1">Day-wise, Week-wise, & Month-wise Plan:</span>
-                    <p className="whitespace-pre-line leading-relaxed">{request.coding_plan || "No coding preparation plan submitted."}</p>
-                </div>
-            </div>
 
-            {/* 5. PLACEMENT COMMITMENT */}
+            {/* 5. PLACEMENT COMMITMENT (ALL CATEGORIES) */}
             <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
                 <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
                     <div className="p-1.5 bg-purple-600 text-white rounded-lg">
                         <Shield className="h-4 w-4" />
                     </div>
-                    <span className="text-sm font-semibold text-gray-900">Placement Commitment (150–200 Words)</span>
+                    <span className="text-sm font-semibold text-gray-900">Placement Commitment Statement</span>
                 </div>
-                <div className="bg-purple-50/40 p-3.5 rounded-lg border border-purple-100 text-xs text-gray-800 space-y-1">
-                    <span className="font-semibold text-purple-900 block mb-1">Strategy & Daily Schedule Commitment:</span>
-                    <p className="whitespace-pre-line leading-relaxed">{request.placement_commitment || "No placement commitment statement submitted."}</p>
+                {isIT && (
+                    <div className="bg-indigo-50/40 p-3.5 rounded-lg border border-indigo-100 text-xs text-gray-800 mb-2">
+                        <span className="font-semibold text-indigo-900 block mb-1">3-Month Coding Preparation Plan:</span>
+                        <p className="whitespace-pre-line leading-relaxed">{request.coding_plan || "No coding preparation plan submitted."}</p>
+                    </div>
+                )}
+                <div className="bg-purple-50/40 p-3.5 rounded-lg border border-purple-100 text-xs text-gray-800">
+                    <span className="font-semibold text-purple-900 block mb-1">Commitment Statement:</span>
+                    <p className="whitespace-pre-line leading-relaxed">{request.placement_commitment || "No placement commitment submitted."}</p>
                 </div>
             </div>
 
-            {/* 6. TECHNICAL SKILLS */}
+            {/* 6. TECHNICAL SKILLS (ALL CATEGORIES) */}
             <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
                 <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
                     <div className="p-1.5 bg-amber-500 text-white rounded-lg">
                         <Award className="h-4 w-4" />
                     </div>
-                    <span className="text-sm font-semibold text-gray-900">Technical Skills</span>
+                    <span className="text-sm font-semibold text-gray-900">
+                        {CATEGORY_SKILLS_DATA[category]?.title || "Technical Skills"}
+                    </span>
                 </div>
 
                 {parsedSkills.length > 0 ? (
@@ -239,7 +284,12 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                                 key={index}
                                 className="flex items-center justify-between p-2.5 bg-amber-50/40 rounded-lg border border-amber-100/80"
                             >
-                                <span className="text-xs font-semibold text-gray-800">{skill.name}</span>
+                                <div>
+                                    <span className="text-xs font-semibold text-gray-800 block">{skill.name}</span>
+                                    {skill.category && (
+                                        <span className="text-[10px] text-gray-400">{skill.category}</span>
+                                    )}
+                                </div>
                                 <div className="flex items-center gap-0.5">
                                     {[1, 2, 3, 4, 5].map((star) => (
                                         <Star
@@ -259,7 +309,7 @@ export function StudentFullFormDetails({ request }: StudentFullFormDetailsProps)
                 )}
             </div>
 
-            {/* 5. RESUME & DOCUMENTS */}
+            {/* 7. RESUME & DOCUMENTS */}
             <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
                 <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
                     <div className="p-1.5 bg-emerald-600 text-white rounded-lg">
