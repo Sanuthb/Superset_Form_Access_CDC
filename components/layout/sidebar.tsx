@@ -36,6 +36,7 @@ export function Sidebar({ role }: SidebarProps) {
         ],
         "super-admin": [
             { href: "/dashboard/super-admin", label: "Overview", icon: Home },
+            { href: "/dashboard/admin/analytics", label: "Student Analytics", icon: BarChart3 },
             { href: "/dashboard/super-admin/complaints", label: "All Complaints", icon: FolderGit2 },
             { href: "/dashboard/super-admin/audit-logs", label: "Audit Logs", icon: History },
         ],
