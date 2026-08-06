@@ -145,7 +145,7 @@ export default function StudentDashboard() {
     }
 
     const addSkill = () => {
-        setSkills(prev => [...prev, { id: Date.now().toString(), name: "", category: "", rating: 5 }])
+        setSkills(prev => [...prev, { id: Date.now().toString(), name: "", category: "", rating: 0 }])
         if (errors.skills) setErrors(prev => ({ ...prev, skills: "" }))
     }
 
@@ -155,9 +155,9 @@ export default function StudentDashboard() {
             const exists = prev.some(s => s.name.toLowerCase() === skillName.toLowerCase())
             if (exists) return prev
             if (prev.length === 1 && !prev[0].name.trim()) {
-                return [{ id: Date.now().toString(), name: skillName, category: groupName, rating: 5 }]
+                return [{ id: Date.now().toString(), name: skillName, category: groupName, rating: 0 }]
             }
-            return [...prev, { id: Date.now().toString(), name: skillName, category: groupName, rating: 5 }]
+            return [...prev, { id: Date.now().toString(), name: skillName, category: groupName, rating: 0 }]
         })
         if (errors.skills) setErrors(prev => ({ ...prev, skills: "" }))
     }
@@ -763,7 +763,7 @@ Department: ${formData.department} (${formData.semester})`.trim()
                                                                     <Star className={`h-5 w-5 ${star <= skill.rating ? "fill-amber-400 text-amber-400" : "text-gray-300"}`} />
                                                                 </button>
                                                             ))}
-                                                            <span className="text-xs text-gray-600 font-bold ml-2">{skill.rating > 0 ? `${skill.rating} / 5 Stars` : "Unrated"}</span>
+                                                            <span className="text-xs font-bold ml-2">{skill.rating > 0 ? <span className="text-gray-700">{skill.rating} / 5 Stars</span> : <span className="text-amber-600 font-medium text-[11px]">(Click stars to rate)</span>}</span>
                                                         </div>
                                                     </div>
                                                     <Button type="button" variant="ghost" size="sm" onClick={() => removeSkill(skill.id)} className="text-gray-400 hover:text-red-600 hover:bg-red-50">
