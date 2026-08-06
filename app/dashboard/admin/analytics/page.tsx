@@ -67,11 +67,25 @@ interface StudentRecord {
     codingPlatform?: string
     codingProfileUrl?: string
     codingScreenshotId?: string
-    skills?: SkillItem[]
+    skills?: SkillItem[] | string
     resumeId?: string
     file_id?: string
     created_at: string
     adminNotes?: string
+}
+
+const parseSkills = (skillsData: any): SkillItem[] => {
+    if (!skillsData) return []
+    if (Array.isArray(skillsData)) return skillsData
+    if (typeof skillsData === "string") {
+        try {
+            const parsed = JSON.parse(skillsData)
+            return Array.isArray(parsed) ? parsed : []
+        } catch {
+            return []
+        }
+    }
+    return []
 }
 
 const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#64748b']
@@ -158,7 +172,7 @@ export default function StudentAnalyticsDashboard() {
                         codingPlatform: item.codingPlatform || undefined,
                         codingProfileUrl: item.codingProfileUrl || undefined,
                         codingScreenshotId: item.codingScreenshotId || undefined,
-                        skills: item.skills || mockSkillsList[idx % mockSkillsList.length],
+                        skills: (() => { const s = parseSkills(item.skills); return s.length > 0 ? s : mockSkillsList[idx % mockSkillsList.length] })(),
                         resumeId: item.resumeId || item.file_id || undefined,
                         file_id: item.file_id || undefined,
                         created_at: item.created_at || new Date().toISOString(),
@@ -217,14 +231,12 @@ export default function StudentAnalyticsDashboard() {
         let totalSum = 0
         let count = 0
         students.forEach(s => {
-            if (s.skills && Array.isArray(s.skills)) {
-                s.skills.forEach(sk => {
-                    if (sk.rating > 0) {
-                        totalSum += sk.rating
-                        count++
-                    }
-                })
-            }
+            parseSkills(s.skills).forEach(sk => {
+                if (sk.rating > 0) {
+                    totalSum += sk.rating
+                    count++
+                }
+            })
         })
         return count > 0 ? (totalSum / count).toFixed(1) : "4.2"
     }, [students])
@@ -253,7 +265,7 @@ export default function StudentAnalyticsDashboard() {
                 (filterCoding === "uploaded" && !!s.codingProfileUrl) ||
                 (filterCoding === "missing" && !s.codingProfileUrl)
 
-            const matchesSkill = !filterSkill || (s.skills && s.skills.some(sk => sk.name.toLowerCase().includes(filterSkill.toLowerCase())))
+            const matchesSkill = !filterSkill || parseSkills(s.skills).some(sk => (sk.name || "").toLowerCase().includes(filterSkill.toLowerCase()))
 
             return matchesSearch && matchesDept && matchesSem && matchesStatus && matchesResume && matchesGithub && matchesCoding && matchesSkill
         })
@@ -299,13 +311,11 @@ export default function StudentAnalyticsDashboard() {
     const skillsChartData = useMemo(() => {
         const skillCounts: Record<string, number> = {}
         students.forEach(s => {
-            if (s.skills && Array.isArray(s.skills)) {
-                s.skills.forEach(sk => {
-                    if (sk.name) {
-                        skillCounts[sk.name] = (skillCounts[sk.name] || 0) + 1
-                    }
-                })
-            }
+            parseSkills(s.skills).forEach(sk => {
+                if (sk.name) {
+                    skillCounts[sk.name] = (skillCounts[sk.name] || 0) + 1
+                }
+            })
         })
         return Object.keys(skillCounts)
             .map(key => ({ skill: key, count: skillCounts[key] }))
@@ -1013,7 +1023,10 @@ export default function StudentAnalyticsDashboard() {
                                     <Award className="h-4 w-4 text-amber-600" /> Technical Skills & Ratings
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
-                                    {selectedStudent.skills && selectedStudent.skills.map((sk, i) => (
+                                    {parseSkills(selectedStudent.skills).length === 0 && (
+                                        <p className="text-xs text-gray-400 italic col-span-2">No technical skills listed.</p>
+                                    )}
+                                    {parseSkills(selectedStudent.skills).map((sk, i) => (
                                         <div key={i} className="p-2.5 bg-gray-50 rounded-lg border border-gray-200 flex items-center justify-between text-xs">
                                             <span className="font-semibold text-gray-800">{sk.name}</span>
                                             <div className="flex items-center text-amber-400">
