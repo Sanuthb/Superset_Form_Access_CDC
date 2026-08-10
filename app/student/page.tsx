@@ -98,6 +98,8 @@ export default function StudentDashboard() {
     const isSimplifiedUnableToAttend = selectedReasonOption === "Unable to Attend Placement Drive"
     const isSimplifiedOther = selectedReasonOption === "Other Placement-Related Request"
     const isSimplifiedForm = isSimplifiedUnableToAttend || isSimplifiedOther
+    // Full-form helper: shows Company Name when a drive is involved
+    const isFullFormDriveRelated = selectedReasonOption === "Unable to Register for Placement Drive" || selectedReasonOption === "Unable to Attend Placement Drive"
 
     // Step 3: Technical & Coding Details
     const [githubUrl, setGithubUrl] = useState("")
@@ -218,6 +220,7 @@ export default function StudentDashboard() {
             if (!formData.phone.trim()) e.phone = "Phone Number is required."
             else if (!/^[0-9+\s\-()]{7,15}$/.test(formData.phone)) e.phone = "Enter a valid phone number."
             if (!studentCategory) e.studentCategory = "Student Category is required."
+            if (!companyName.trim()) e.companyName = "Company Name is required."
         }
 
         if (step === 3) {
@@ -303,10 +306,8 @@ export default function StudentDashboard() {
         if (!formData.phone.trim()) eMap.phone = "Phone Number is required."
         else if (!/^[0-9+\s\-()]{7,15}$/.test(formData.phone)) eMap.phone = "Enter a valid phone number."
 
-        if (isSimplifiedUnableToAttend) {
-            if (!companyName.trim()) eMap.companyName = "Company Name is required."
-            if (!driveDate) eMap.driveDate = "Drive Date is required."
-        }
+        if (!companyName.trim()) eMap.companyName = "Company Name is required."
+        if (isSimplifiedUnableToAttend && !driveDate) eMap.driveDate = "Drive Date is required."
 
         const trimmedReason = reasonDetails.trim()
         if (!trimmedReason) {
@@ -336,7 +337,7 @@ export default function StudentDashboard() {
             if (isSimplifiedUnableToAttend) {
                 formattedReasonPayload = `${categoryTag}\nRequest: Unable to Attend Placement Drive\nCompany Name: ${companyName.trim()}\nDrive Date: ${driveDate}\nReason: ${trimmedReason}\nDepartment: ${formData.department} (${formData.semester})`
             } else {
-                formattedReasonPayload = `${categoryTag}\nRequest: Other Placement-Related Request\nReason: ${trimmedReason}\nDepartment: ${formData.department} (${formData.semester})`
+                formattedReasonPayload = `${categoryTag}\nRequest: Other Placement-Related Request\nCompany Name: ${companyName.trim()}\nReason: ${trimmedReason}\nDepartment: ${formData.department} (${formData.semester})`
             }
 
             const payload = {
@@ -397,7 +398,7 @@ export default function StudentDashboard() {
             const formattedSkills = skills.filter(s => s.name.trim()).map(s => ({ name: s.name.trim(), category: s.category, rating: s.rating }))
 
             const formattedReasonPayload = `[Category: ${studentCategory}]
-Request: ${selectedReasonOption}
+Request: ${selectedReasonOption}${isFullFormDriveRelated && companyName.trim() ? `\nCompany Name: ${companyName.trim()}` : ""}
 Reason: ${reasonDetails.trim()}
 Department: ${formData.department} (${formData.semester})`.trim()
 
@@ -647,17 +648,17 @@ Department: ${formData.department} (${formData.semester})`.trim()
                                                 key={cat}
                                                 onClick={() => setStudentCategory(cat)}
                                                 className={`p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 flex flex-col items-center gap-1 text-center ${studentCategory === cat
-                                                        ? cat === "IT" ? "border-blue-600 bg-blue-50 ring-2 ring-blue-100"
-                                                            : cat === "Non-IT" ? "border-amber-500 bg-amber-50 ring-2 ring-amber-100"
-                                                                : "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-100"
-                                                        : "border-gray-200 bg-white hover:border-gray-300"
+                                                    ? cat === "IT" ? "border-blue-600 bg-blue-50 ring-2 ring-blue-100"
+                                                        : cat === "Non-IT" ? "border-amber-500 bg-amber-50 ring-2 ring-amber-100"
+                                                            : "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-100"
+                                                    : "border-gray-200 bg-white hover:border-gray-300"
                                                     }`}
                                             >
                                                 <span className={`text-sm font-bold ${studentCategory === cat
-                                                        ? cat === "IT" ? "text-blue-800"
-                                                            : cat === "Non-IT" ? "text-amber-800"
-                                                                : "text-emerald-800"
-                                                        : "text-gray-700"
+                                                    ? cat === "IT" ? "text-blue-800"
+                                                        : cat === "Non-IT" ? "text-amber-800"
+                                                            : "text-emerald-800"
+                                                    : "text-gray-700"
                                                     }`}>{cat}</span>
                                                 <span className="text-[10px] text-gray-500 leading-tight">
                                                     {cat === "IT" ? "CS / IS / AI / MCA" : cat === "Non-IT" ? "ECE / EEE / MBA" : "Mech / Civil / Other"}
@@ -982,6 +983,22 @@ Department: ${formData.department} (${formData.semester})`.trim()
                                             </select>
                                         </div>
                                     </div>
+
+                                    {/* Company Name */}
+                                    <div className="space-y-2">
+                                        <Label htmlFor="step2CompanyName" className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                                            <Building2 className="h-4 w-4 text-blue-600" />
+                                            Company Name <span className="text-red-500">*</span>
+                                        </Label>
+                                        <Input
+                                            id="step2CompanyName"
+                                            value={companyName}
+                                            onChange={e => { setCompanyName(e.target.value); if (errors.companyName) setErrors(p => ({ ...p, companyName: "" })) }}
+                                            placeholder="e.g. TCS, Infosys, Wipro..."
+                                            className={errors.companyName ? "border-red-500 focus:ring-red-500" : ""}
+                                        />
+                                        {errors.companyName && <p className="text-xs text-red-500">{errors.companyName}</p>}
+                                    </div>
                                 </CardContent>
                             </Card>
                         )}
@@ -1213,6 +1230,12 @@ Department: ${formData.department} (${formData.semester})`.trim()
                                             <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-2">
                                                 <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">Request Type & Reason</span>
                                                 <p className="text-sm font-semibold text-gray-900">{selectedReasonOption}</p>
+                                                {isFullFormDriveRelated && companyName && (
+                                                    <p className="text-xs text-gray-700 flex items-center gap-1.5">
+                                                        <Building2 className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
+                                                        <span className="font-semibold">Company:</span> {companyName}
+                                                    </p>
+                                                )}
                                                 {reasonDetails && <p className="text-xs text-gray-700 bg-white p-3 rounded-lg border border-gray-200 mt-1 whitespace-pre-wrap">{reasonDetails}</p>}
                                             </div>
 
