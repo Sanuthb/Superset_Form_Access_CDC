@@ -306,7 +306,7 @@ export default function StudentDashboard() {
         if (!formData.phone.trim()) eMap.phone = "Phone Number is required."
         else if (!/^[0-9+\s\-()]{7,15}$/.test(formData.phone)) eMap.phone = "Enter a valid phone number."
 
-        if (!companyName.trim()) eMap.companyName = "Company Name is required."
+        if (isSimplifiedUnableToAttend && !companyName.trim()) eMap.companyName = "Company Name is required."
         if (isSimplifiedUnableToAttend && !driveDate) eMap.driveDate = "Drive Date is required."
 
         const trimmedReason = reasonDetails.trim()
@@ -668,21 +668,24 @@ Department: ${formData.department} (${formData.semester})`.trim()
                                     </div>
                                 </div>
 
-                                {/* Company Name & Drive Date (ONLY for "Unable to Attend Placement Drive") */}
-                                {isSimplifiedUnableToAttend && (
-                                    <div className="grid md:grid-cols-2 gap-5 pt-2 border-t border-gray-100">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="companyName" className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-                                                <Building2 className="h-4 w-4 text-blue-600" /> Company Name <span className="text-red-500">*</span>
-                                            </Label>
-                                            <Input
-                                                id="companyName"
-                                                value={companyName}
-                                                onChange={e => { setCompanyName(e.target.value); if (errors.companyName) setErrors(p => ({ ...p, companyName: "" })) }}
-                                                placeholder="e.g. TCS, Infosys, Wipro..."
-                                            />
-                                            {errors.companyName && <p className="text-xs text-red-500">{errors.companyName}</p>}
-                                        </div>
+                                {/* Company Name & Drive Date */}
+                                <div className="grid md:grid-cols-2 gap-5 pt-2 border-t border-gray-100">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="companyName" className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                                            <Building2 className="h-4 w-4 text-blue-600" /> Company Name
+                                            {isSimplifiedUnableToAttend
+                                                ? <span className="text-red-500">*</span>
+                                                : <span className="text-gray-400 text-xs font-normal ml-1">(if applicable)</span>}
+                                        </Label>
+                                        <Input
+                                            id="companyName"
+                                            value={companyName}
+                                            onChange={e => { setCompanyName(e.target.value); if (errors.companyName) setErrors(p => ({ ...p, companyName: "" })) }}
+                                            placeholder="e.g. TCS, Infosys, Wipro..."
+                                        />
+                                        {errors.companyName && <p className="text-xs text-red-500">{errors.companyName}</p>}
+                                    </div>
+                                    {isSimplifiedUnableToAttend && (
                                         <div className="space-y-2">
                                             <Label htmlFor="driveDate" className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
                                                 <Calendar className="h-4 w-4 text-blue-600" /> Drive Date <span className="text-red-500">*</span>
@@ -695,8 +698,8 @@ Department: ${formData.department} (${formData.semester})`.trim()
                                             />
                                             {errors.driveDate && <p className="text-xs text-red-500">{errors.driveDate}</p>}
                                         </div>
-                                    </div>
-                                )}
+                                    )}
+                                </div>
 
                                 {/* Mandatory Reason for Request Textarea */}
                                 <div className="space-y-2 pt-2 border-t border-gray-100">
